@@ -1,81 +1,59 @@
 # Insomnia cluster
 
-Columbia's Slurm GPU cluster. Connect to the VPN first (see `vpn_access.md`).
+Columbia's Slurm GPU cluster. Connect to the VPN first (`vpn_access.md`).
 
 ## SSH
+`~/.ssh/config`:
 ```
 Host insomnia
     HostName insomnia.rcs.columbia.edu
     User <uni>
-    IdentityFile ~/.ssh/id_ed25519
 ```
 Test it: `ssh insomnia true`
 
 ## Rules
-- The login node is for quick commands only (`sbatch`, `squeue`, `sacct`, `ls`, `tail`). All compute, `pip` installs and downloads go in a Slurm job.
-- Non-interactive ssh doesn't load the profile, so wrap Slurm commands: `ssh insomnia 'bash -lc "squeue -u $USER"'`
+- The login node is for quick commands only (`sbatch`, `squeue`, `sacct`, `sinfo`, `ls`, `tail`). Python, `pip` and downloads go in a Slurm job.
+- Non-interactive ssh doesn't load the Slurm environment, so always wrap: `ssh insomnia 'bash -lc "squeue -u \$USER"'`. Bare commands fail with a DNS-SRV error.
 
-## Account, partitions, limits (as of Oct 2026)
-- Account: `-A edu`.
-- Partition `edu1` is **CPU only** (2 nodes, usually full). GPU jobs go to partition **`short`**.
-- QOS available to `edu`, with max wall time and per-user cap:
+## Where to run GPU jobs
+- `-A edu -p short --qos=free`. The `edu1` partition has no GPUs.
+- Max **12h** per job (partition limit).
+- GPU type names are **case-sensitive** and must match `sinfo` exactly: `--gres=gpu:A6000:1` works, `gpu:a6000:1` is rejected.
+- Pick A6000 first: it has the most nodes and the shortest waits. As of Oct 2026 the H100s were usually busy and their driver only supported CUDA ≤12.4, which current torch/vLLM wheels don't run on.
 
-  | QOS | Max time | Cap |
-  |---|---|---|
-  | `free` | 12h | 320 CPUs |
-  | `free_short` | 12h | 2 GPUs |
-  | `free_interactive` | 12h | 2 GPUs |
-  | `h012` | 12h | |
-  | `interactive` | 2 days | |
-  | `burst` / `burst_interactive` | 14 days | |
-
-  In practice: `-p short --qos=free`, at most 2 GPUs, at most 12h. Slurm silently rewrites `free_short` to `free`; that's expected.
-
-## GPUs on `short`
-| Type | Per node | Nodes | Notes |
-|---|---|---|---|
-| A6000 (48GB) | 8 (some 4) | 13 + 2 | Most capacity, shortest wait. Default choice. |
-| L40 / L40S | 2 | ~6 | |
-| R6000 | 8 | 2 | |
-| H100 (80GB) | 2 | 2 | Shared with lab partitions, often busy for hours. Driver only supports CUDA ≤12.4, so recent vLLM/torch won't run. |
-
-Request a type with `--gres=gpu:a6000:1` (or `l40s`, `h100`, …).
-
-## Useful commands
+To see GPU types, nodes and limits yourself:
 ```bash
-sinfo -p short -o "%P %G %l %D %N"          # GPU types and node counts
-scontrol show node <node>                     # AllocTRES vs CfgTRES = GPUs actually free
-sacctmgr show assoc where account=edu user=$USER format=QOS -p   # your QOS list
-sacctmgr show qos format=Name,MaxWall,MaxTRESPU -p               # limits per QOS
-squeue -u $USER
-sacct -j <id> --format=JobID,State,Elapsed,ExitCode,NodeList -p
-srun --jobid=<id> --overlap nvidia-smi        # look inside a running job (ssh to nodes is blocked)
+sinfo -p short -o "%G %D %N"                                     # GPU types per node group
+scontrol show node <node> | grep TRES                            # AllocTRES vs CfgTRES = free GPUs
+sacctmgr show assoc where account=edu user=$USER format=QOS -p   # your QOS
+sacctmgr show qos format=Name,MaxWall,MaxTRESPU -p               # QOS limits
 ```
 
 ## Storage
-- There's no separate scratch: one GPFS volume `/insomnia001`, with home at `/insomnia001/home/<uni>`. No `edu` dept allocation was found.
-- The home quota is about **50GB**. `df` shows the shared pool rather than your limit, and there's no quota command; you find out when you hit `Disk quota exceeded`.
-- Put venvs, HF cache (`HF_HOME`) and outputs in a home subfolder. When full, check `du -sh ~/*`. The `uv`/`pip` caches are safe to delete first.
+- Home is `/insomnia001/home/<uni>` on shared GPFS. There's no separate scratch. Put venvs, `HF_HOME` and outputs in a home subfolder.
+- Home is capped at about 50GB. `df` shows the shared pool and `quota` shows nothing, so you only find out on `Disk quota exceeded`. Check usage with `du -sh ~/*`. The `uv`/`pip` caches are safe to delete.
+- Course allocations may exist under `/insomnia001/depts/edu/<course>/`. Check `ls /insomnia001/depts/edu`.
 
-## Job skeleton
+## Job
 ```bash
 #!/bin/bash
 #SBATCH -A edu
 #SBATCH -p short
 #SBATCH --qos=free
-#SBATCH --gres=gpu:a6000:1
+#SBATCH --gres=gpu:A6000:1
 #SBATCH -t 01:00:00
 #SBATCH -o results/%j.out
 python train.py
 ```
-Sync your code and submit:
 ```bash
 rsync -av --exclude .git ./ insomnia:~/proj/
 ssh insomnia 'bash -lc "cd ~/proj && sbatch job.sbatch"'
+ssh insomnia 'bash -lc "sacct -j <id> --format=JobID,State,Elapsed,NodeList -p"'
+ssh insomnia 'bash -lc "srun --jobid=<id> --overlap nvidia-smi"'   # inspect a running job (ssh to compute nodes is blocked)
 ```
 
 ## Gotchas
-- GPU driver versions differ between nodes. Check `nvidia-smi` and install the matching CUDA build of torch.
-- Some idle nodes kill `free` jobs within seconds (e.g. `ins091`). Resubmit with `--exclude=<node>`.
-- Jobs that start a server shouldn't hardcode a port. Derive it from `$SLURM_JOB_ID`, because your own jobs can land on the same node.
-- Logs redirected to a file are buffered. Use `PYTHONUNBUFFERED=1` / `stdbuf -oL`.
+- Driver versions differ between nodes. Run `nvidia-smi` inside a job and install the matching CUDA build of torch. If you change CUDA versions, rebuild the venv from scratch.
+- Some idle nodes kill `free` jobs within seconds (seen on `ins091`). Resubmit with `--exclude=<node>`.
+- Your jobs can share a node. Derive server ports from `$SLURM_JOB_ID` and never hardcode them.
+- Logs written to a file are buffered. Set `PYTHONUNBUFFERED=1`.

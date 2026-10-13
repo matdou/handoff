@@ -1,0 +1,5 @@
+name: full_stream_teacher
+benchmark: math500
+phase1: {actors: [teacher], judge: teacher, extractor: teacher, learn: true}
+memory: {enabled: true}
+budget: {max_cost_usd: 50}

@@ -1,0 +1,7 @@
+name: q1_frozen
+benchmark: math500
+handoff_at: 100
+phase1: {actors: [teacher], judge: teacher, extractor: teacher, learn: true}
+phase2: {actors: [student], learn: false}
+memory: {enabled: true}
+budget: {max_cost_usd: 50}

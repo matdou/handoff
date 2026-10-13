@@ -1,0 +1,39 @@
+[project]
+name = "handoff"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2",
+    "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+# Cluster only (Linux + CUDA 12.9 driver on A6000 nodes). See docs/INSOMNIA.md.
+serve = [
+    "vllm @ https://github.com/vllm-project/vllm/releases/download/v0.30.0/vllm-0.30.0+cu129-cp38-abi3-manylinux_2_28_x86_64.whl ; sys_platform == 'linux'",
+    "torch==2.13.0 ; sys_platform == 'linux'",
+    "torchvision ; sys_platform == 'linux'",
+    "torchaudio ; sys_platform == 'linux'",
+    "torchcodec ; sys_platform == 'linux'",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[[tool.uv.index]]
+name = "pytorch-cu129"
+url = "https://download.pytorch.org/whl/cu129"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu129", marker = "sys_platform == 'linux'" }
+torchvision = { index = "pytorch-cu129", marker = "sys_platform == 'linux'" }
+torchaudio = { index = "pytorch-cu129", marker = "sys_platform == 'linux'" }
+torchcodec = { index = "pytorch-cu129", marker = "sys_platform == 'linux'" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true

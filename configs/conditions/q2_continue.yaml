@@ -1,0 +1,7 @@
+name: q2_continue
+benchmark: math500
+handoff_at: 100
+phase1: {actors: [teacher], judge: teacher, extractor: teacher, learn: true}
+phase2: {actors: [student], judge: student, extractor: student, learn: true}
+memory: {enabled: true}
+budget: {max_cost_usd: 50}

@@ -1,0 +1,7 @@
+name: q3b_reverse_shadow
+benchmark: math500
+handoff_at: 100
+phase1: {actors: [student], judge: teacher, extractor: teacher, learn: true}
+phase2: {actors: [student], learn: false}
+memory: {enabled: true}
+budget: {max_cost_usd: 50}

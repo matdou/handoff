@@ -1,0 +1,5 @@
+# Gemini settings (model id, API key vs Vertex, pricing) are still TODO.
+name: teacher
+backend: gemini
+model_id: null
+max_concurrency: 8

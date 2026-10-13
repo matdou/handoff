@@ -18,7 +18,7 @@ Test it: `ssh insomnia true`
 ## Where to run GPU jobs
 - `-A edu -p short --qos=free`. The `edu1` partition has no GPUs.
 - Max **12h** per job (partition limit).
-- No GPU cap is configured on `free`. The limits are 320 CPUs and 500 running jobs per user. (`free_short` caps at 2 GPUs, but Slurm rewrites it to `free`.)
+- No GPU cap on `free`: a 4×A6000 job ran fine (Oct 2026). The per-user limits are 320 CPUs and 500 running jobs.
 - GPU type names are **case-sensitive** and must match `sinfo` exactly: `--gres=gpu:A6000:1` works, `gpu:a6000:1` is rejected.
 - Pick A6000 first: it has the most nodes and the shortest waits. As of Oct 2026 the H100s were usually busy and their driver only supported CUDA ≤12.4, which current torch/vLLM wheels don't run on.
 
@@ -33,7 +33,7 @@ sacctmgr show qos format=Name,MaxWall,MaxTRESPU -p               # QOS limits
 ## Storage
 - Home is `/insomnia001/home/<uni>` on shared GPFS. There's no separate scratch filesystem.
 - Home is capped at about 50GB. `df` shows the shared pool and `quota` shows nothing, so you only find out on `Disk quota exceeded`. Check usage with `du -sh ~/*`. The `uv`/`pip` caches are safe to delete.
-- **SLLM (COMS E6998-008, Fall 2026):** each student has a folder at `/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`. Put models and datasets there to keep home free. It sits on a 5TB volume shared by every `edu` course, which was 96% full in Oct 2026 (`df -h` on the folder shows what's left). Other courses have their own folders under `/insomnia001/depts/edu/`.
+- **SLLM (COMS E6998-008, Fall 2026):** each student has a folder at `/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`. It doesn't count against the home quota, so put models and datasets there. It sits on a 5TB volume shared by every `edu` course, which was 96% full in Oct 2026 (`df -h` on the folder shows what's left). Other courses have their own folders under `/insomnia001/depts/edu/`.
 
 ## Job
 ```bash
@@ -43,7 +43,6 @@ sacctmgr show qos format=Name,MaxWall,MaxTRESPU -p               # QOS limits
 #SBATCH --qos=free
 #SBATCH --gres=gpu:A6000:1
 #SBATCH -t 01:00:00
-#SBATCH -o results/%j.out
 python train.py
 ```
 ```bash

@@ -12,5 +12,5 @@ alias vpnoff='/opt/cisco/secureclient/bin/vpn disconnect'
 ```
 On other OSes, do the same with that system's secret store and Cisco CLI path.
 
-- Check: `vpn state`
+- Check: `/opt/cisco/secureclient/bin/vpn state`
 - If `ssh` times out, the VPN has probably dropped. Reconnect.

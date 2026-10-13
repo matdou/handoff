@@ -1,16 +1,13 @@
-# VPN access
+# Columbia VPN
 
-The cluster is only reachable over the Columbia VPN (`vpn.columbia.edu`, Cisco Secure Client).
+Insomnia is only reachable over the Cisco VPN (`vpn.columbia.edu`).
 
-Example with zsh on macOS (password in the Keychain, Duo push as second factor):
+- Check it: `/opt/cisco/secureclient/bin/vpn state`.
+- Connect: `vpnon`. The user approves a Duo push. Disconnect: `vpnoff`.
+- If ssh times out, the VPN has dropped. Reconnect.
+
+macOS zsh example (password in the Keychain):
 ```zsh
-vpnon() {
-  printf '<uni>\n%s\npush\ny\n' "$(security find-generic-password -a <uni> -s columbia-vpn -w)" \
-    | /opt/cisco/secureclient/bin/vpn -s connect vpn.columbia.edu
-}
+vpnon() { printf '<uni>\n%s\npush\ny\n' "$(security find-generic-password -a <uni> -s columbia-vpn -w)" | /opt/cisco/secureclient/bin/vpn -s connect vpn.columbia.edu; }
 alias vpnoff='/opt/cisco/secureclient/bin/vpn disconnect'
 ```
-On other OSes, do the same with that system's secret store and Cisco CLI path.
-
-- Check: `/opt/cisco/secureclient/bin/vpn state`
-- If `ssh` times out, the VPN has probably dropped. Reconnect.

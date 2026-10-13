@@ -1,6 +1,6 @@
 # VPN access
 
-The cluster is only reachable over the Columbia VPN (`vpn.columbia.edu`, Cisco Secure Client). The CLI can be scripted so connecting is one command.
+The cluster is only reachable over the Columbia VPN (`vpn.columbia.edu`, Cisco Secure Client).
 
 Example with zsh on macOS (password in the Keychain, Duo push as second factor):
 ```zsh

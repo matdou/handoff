@@ -1,2 +1,10 @@
 .DS_Store
 *.pdf
+*.local.txt
+.env
+results/
+.cache/
+*.sqlite
+slurm-*.out
+__pycache__/
+.venv/

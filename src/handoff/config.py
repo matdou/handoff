@@ -22,6 +22,8 @@ class ModelConfig(Strict):
     revision: str | None = None
     max_model_len: int | None = None
     reasoning_parser: str | None = None
+    max_tokens: int | None = None
+    sampling: dict = {}  # passed as-is to the API (temperature, top_p, top_k, ...)
 
 
 class BenchmarkConfig(Strict):

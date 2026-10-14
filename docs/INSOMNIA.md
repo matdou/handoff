@@ -12,3 +12,4 @@
 - Compute nodes reach the internet (HF, PyPI, Gemini API all OK), so the teacher can be called from inside jobs.
 - `free` jobs have the lowest priority. Ask for the shortest `-t` that fits: a 1h job starts hours sooner than a 12h one.
 - Setup: `source infra/env.sh && sbatch infra/slurm/setup.sbatch` (~1h the first time). Serve and run: `sbatch [-t 1:00:00] infra/slurm/serve_and_run.sbatch <student_gemma|student_qwen> [cmd]`. A cold start takes ~6 min.
+- Jobs run fully on the cluster: the laptop is only for syncing code and submitting. Submit, then check back later; no tight polling.

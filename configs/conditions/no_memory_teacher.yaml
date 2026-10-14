@@ -1,4 +1,4 @@
 name: no_memory_teacher
 benchmark: math500
 phase1: {actors: [teacher], learn: false}
-budget: {max_cost_usd: 50}
+max_cost_usd: 50

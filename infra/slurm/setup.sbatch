@@ -13,7 +13,7 @@ command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | env UV_
 uv sync --extra serve
 
 for m in student_gemma student_qwen; do
-  read -r id rev < <(uv run python -c "from handoff.config import load_model as l; c=l('$m'); print(c.model_id, c.revision)")
+  read -r id rev < <(uv run python -c "from handoff.config import load, ModelConfig; c=load(ModelConfig, 'models', '$m'); print(c.model_id, c.revision)")
   uv run hf download "$id" --revision "$rev"
 done
 uv run python -c "import torch, torchvision, torchaudio, vllm; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'vllm', vllm.__version__)"

@@ -14,7 +14,7 @@ source infra/env.sh
 MODEL=$1; shift
 
 read -r id rev maxlen parser < <(uv run --no-sync python -c "
-from handoff.config import load_model; c = load_model('$MODEL')
+from handoff.config import load, ModelConfig; c = load(ModelConfig, 'models', '$MODEL')
 print(c.model_id, c.revision, c.max_model_len, c.reasoning_parser)")
 
 PORT=$((20000 + SLURM_JOB_ID % 20000))   # jobs can share a node
@@ -24,7 +24,7 @@ mkdir -p "$(dirname "$LOG")"
 
 stdbuf -oL -eL uv run --no-sync vllm serve "$id" --revision "$rev" --served-model-name "$MODEL" \
   --port "$PORT" --max-model-len "$maxlen" --reasoning-parser "$parser" \
-  --gpu-memory-utilization 0.90 --enable-prefix-caching --seed 0 > "$LOG" 2>&1 &
+  --gpu-memory-utilization 0.90 --enable-prefix-caching > "$LOG" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; wait $SERVER 2>/dev/null' EXIT
 

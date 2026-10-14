@@ -1,5 +1,5 @@
 name: full_stream_student
 benchmark: math500
 phase1: {actors: [student], judge: student, extractor: student, learn: true}
-memory: {enabled: true}
-budget: {max_cost_usd: 0}
+memory: true
+max_cost_usd: 0

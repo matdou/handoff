@@ -1,5 +1,0 @@
-# Test splits are not on HF (only train); needs the official download.
-name: mind2web
-dataset: osunlp/Mind2Web
-split: test_task+test_website+test_domain
-n_items: 1341

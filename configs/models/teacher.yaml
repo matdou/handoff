@@ -2,4 +2,3 @@
 name: teacher
 backend: gemini
 model_id: null
-max_concurrency: 8

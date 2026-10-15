@@ -4,7 +4,8 @@ from math_verify import parse, verify
 from handoff.config import BenchmarkConfig, load as load_config
 from handoff.bench.base import GradeResult, Task, with_memories
 
-INSTRUCTION = "Please reason step by step, and put your final answer within \\boxed{}."
+# Gemma ignores a plain "put your answer in \\boxed{}" (14/20 unboxed); an explicit last line fixed it (20/20).
+INSTRUCTION = "Solve step by step. The last line of your response must be exactly: Final answer: \\boxed{<answer>}"
 
 
 def load() -> list[Task]:

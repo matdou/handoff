@@ -27,6 +27,7 @@ def parse_args():
     p.add_argument("--benchmark", help="defaults to the condition's benchmark")
     p.add_argument("--seed", type=int, default=0, help="stream order and sampling seed")
     p.add_argument("--concurrency", type=int, default=16, help="tasks in flight at once")
+    p.add_argument("--limit", type=int, help="only the first N tasks of the stream (for quick tests)")
     return p.parse_args()
 
 
@@ -73,7 +74,7 @@ async def main():
     }, indent=2))
 
     tasks = {t.id: t for t in bench.load()}
-    stream = load_stream(benchmark_name, args.seed)
+    stream = load_stream(benchmark_name, args.seed)[:args.limit]
     todo = [(idx, tasks[task_id]) for idx, task_id in enumerate(stream) if idx not in done]
     print(f"{run_id}: {len(done)} done, {len(todo)} to go")
 

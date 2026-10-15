@@ -4,7 +4,7 @@ from math_verify import parse, verify
 from handoff.config import BenchmarkConfig, load as load_config
 from handoff.bench.base import GradeResult, Task, with_memories
 
-INSTRUCTION = "Solve the problem. Put your final answer within \\boxed{}."
+INSTRUCTION = "Please reason step by step, and put your final answer within \\boxed{}."
 
 
 def load() -> list[Task]:

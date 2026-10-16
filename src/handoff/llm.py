@@ -12,7 +12,6 @@ from handoff.config import ModelConfig
 @dataclass
 class Response:
     text: str
-    reasoning: str | None
     in_tokens: int
     out_tokens: int
     reasoning_tokens: int
@@ -37,8 +36,6 @@ async def chat(client: AsyncOpenAI, model: ModelConfig, messages: list[dict], se
     details = r.usage.completion_tokens_details
     return Response(
         text=message.content or "",
-        # vLLM versions name this field differently
-        reasoning=getattr(message, "reasoning", None) or getattr(message, "reasoning_content", None),
         in_tokens=r.usage.prompt_tokens,
         out_tokens=r.usage.completion_tokens,
         reasoning_tokens=(details.reasoning_tokens or 0) if details else 0,

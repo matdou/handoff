@@ -17,8 +17,7 @@ class Strict(BaseModel):
 
 class ModelConfig(Strict):
     name: str
-    backend: Literal["vllm", "gemini"]
-    model_id: str | None  # None until the teacher is configured
+    model_id: str
     revision: str | None = None
     max_model_len: int | None = None
     reasoning_parser: str | None = None

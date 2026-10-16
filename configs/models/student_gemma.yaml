@@ -1,5 +1,4 @@
 name: student_gemma
-backend: vllm
 model_id: google/gemma-4-E4B-it
 revision: ee0ef6023621cff504d758262d4e04895a5af4a2
 max_model_len: 32768

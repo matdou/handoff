@@ -21,7 +21,7 @@ def test_baseline_run_resumes_without_duplicates(tmp_path, monkeypatch):
 
     async def fake_chat(client, model, messages, seed):
         gold = next(g for profile, g in gold_by_profile.items() if profile in messages[0]["content"])
-        return Response(gold, None, 1, 1, 0, "stop", 0.0)
+        return Response(gold, 1, 1, 0, "stop", 0.0)
 
     monkeypatch.setattr(run, "make_client", lambda: None)
     monkeypatch.setattr(run, "chat", fake_chat)

@@ -16,6 +16,7 @@ Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia
    ssh insomnia
    git clone https://github.com/matdou/handoff.git ~/handoff
    ```
+   The repo is private: when git asks for a password, use a GitHub [personal access token](https://github.com/settings/tokens) (or add an SSH key from Insomnia to your GitHub account and clone with `git@github.com:matdou/handoff.git`).
 4. **One-time setup** (~1h): installs uv, the Python environment and both models into your class folder (`/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`, ~45GB). Your home has a ~50GB quota, so nothing big goes there.
    ```bash
    cd ~/handoff && source infra/env.sh

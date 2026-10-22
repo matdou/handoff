@@ -95,6 +95,7 @@ async def main():
                 "prediction": prediction, "extracted_answer": grade.extracted, "correct": grade.correct,
                 "gold": task.gold, "finish_reason": responses[-1].finish_reason if responses else None,
                 "n_calls": len(responses),
+                "texts": [r.text for r in responses] if hasattr(bench, "solve") else None,  # multi-turn: every raw reply
                 "tokens": {"in": sum(r.in_tokens for r in responses), "out": sum(r.out_tokens for r in responses),
                            "reasoning": sum(r.reasoning_tokens for r in responses)},
                 "latency_s": round(sum(r.latency_s for r in responses), 2), "timestamp": time.time(),

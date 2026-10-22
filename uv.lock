@@ -20,6 +20,13 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+
+[[manifest.dependency-metadata]]
+name = "bfcl-eval"
+version = "2026.3.23"
+requires-dist = ["mpmath"]
+
 [[package]]
 name = "agent-detector"
 version = "2.0.0"
@@ -308,6 +315,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/9a/8e/82a0fe20a541c03148528be8cac2408564a6c9a0cc7e9171802bc1d26985/attrs-26.1.0.tar.gz", hash = "sha256:d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32", size = 952055, upload-time = "2026-03-19T14:22:25.026Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl", hash = "sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309", size = 67548, upload-time = "2026-03-19T14:22:23.645Z" },
+]
+
+[[package]]
+name = "bfcl-eval"
+version = "2026.3.23"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "mpmath" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/85/aa/b90a61aad83db569be58a9c5c44d7b9fddb632268a5b51b4e17afd4dfd41/bfcl_eval-2026.3.23.tar.gz", hash = "sha256:4a3869673721fa59be93d8f55ca92d69ab5797058aed792149c6adafda064bc1", size = 1918354, upload-time = "2026-03-23T11:41:33.735Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ba/41/ed458527c770c50225b60bae3b0c3444b26804ee455fa2d8f187018d2cb2/bfcl_eval-2026.3.23-py3-none-any.whl", hash = "sha256:3bb6dfa5f0c68ad403c9ec50b00db2bb3b4cc9b38ab1ff33f48fe30d853d3a0a", size = 1925664, upload-time = "2026-03-23T11:41:31.828Z" },
 ]
 
 [[package]]
@@ -1345,6 +1364,7 @@ name = "handoff"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "bfcl-eval" },
     { name = "datasets" },
     { name = "math-verify" },
     { name = "openai" },
@@ -1368,6 +1388,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "bfcl-eval", specifier = "==2026.3.23" },
     { name = "datasets", specifier = ">=3" },
     { name = "math-verify", specifier = ">=0.7" },
     { name = "openai", specifier = ">=1" },

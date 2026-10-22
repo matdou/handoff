@@ -66,5 +66,9 @@ def test_loader_count_and_gold_grades_100(name):
     tasks = bench.load()
     assert len(tasks) == load(BenchmarkConfig, "benchmarks", name).n_items
     assert len({t.id for t in tasks}) == len(tasks)
-    gold_as_output = (lambda t: f"\\boxed{{{t.gold}}}") if name == "math500" else (lambda t: t.gold)
+    gold_as_output = {
+        "math500": lambda t: f"\\boxed{{{t.gold}}}",
+        "ddxplus": lambda t: t.gold,
+        "bfcl": lambda t: [[turn] if turn else [] for turn in t.gold],  # one step per turn
+    }[name]
     assert all(bench.grade(t, gold_as_output(t)).correct for t in tasks)

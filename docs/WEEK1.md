@@ -23,6 +23,20 @@ All runs: no memory, one A6000, 16 tasks in flight, model-card sampling. Times a
 - Invalid DDXPlus answers (not one of the 49 labels) stay under 1% everywhere.
 - Gemma ignored a plain "put your answer in \boxed{}" (463/500 unboxed); the explicit last-line instruction in `bench/math500.py` fixed it.
 
+## BFCL multi-turn pilot (first 50 tasks of the seed-0 stream, all 4 categories mixed)
+
+| Student | Thinking | Accuracy | Model calls/task | Input / output tokens per task | Time (50 tasks) |
+|---|---|---|---|---|---|
+| Gemma 4 E4B | off | 24% | 8.9 | 54k / 0.5k | 3 min |
+| Gemma 4 E4B | on | **46%** | 9.0 | 54k / 2.5k | 9 min |
+| Qwen3.5-9B | off | 18% | 9.9 | 62k / 0.5k | 4 min |
+| Qwen3.5-9B | on | 36% | 9.3 | 58k / 2.7k | 10 min |
+
+- Lots of headroom for every student. Thinking roughly doubles accuracy.
+- Frequent failure: the model writes calls as JSON (`[{"tool_name": ...}]`) instead of the requested `[func(arg=value)]`, which BFCL rejects. A memory note could plausibly fix this.
+- 1–3 tasks per run outgrow the 32k context (long-context category) and count as failures.
+- Input tokens dominate (the function docs and growing conversation are re-sent at every step): ~55k per task, so ~45M per 800-task teacher pass, roughly $35–45 with `gemini-3.8-flash` before caching discounts.
+
 ## Other checks
 
 - Compute-node egress to the Gemini API: yes.

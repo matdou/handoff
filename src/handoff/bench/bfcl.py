@@ -92,6 +92,9 @@ async def solve(client, model, task: Task, memories: list[str], seed: int):
     messages = [{"role": "system", "content": system}]
     long_context = "long_context" in entry["id"]
     env_name = f"solve{next(_fresh)}"
+    # No fixed output cap: a long prompt plus e.g. max_tokens=30000 would exceed the context window and be
+    # rejected. vLLM then allows whatever room is left.
+    model = model.model_copy(update={"max_tokens": None})
     trace, responses = [], []
 
     for turn_idx, turn_messages in enumerate(entry["question"]):

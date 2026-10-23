@@ -1,0 +1,77 @@
+import pytest
+
+from handoff import llm
+from handoff.config import ModelConfig, load
+from handoff.llm import make_client
+
+
+@pytest.fixture(autouse=True)
+def no_real_env_file(tmp_path, monkeypatch):
+    """Keep a developer's real .env out of these tests."""
+    monkeypatch.setattr(llm, "ENV_FILE", tmp_path / ".env")
+
+
+def test_vllm_client_uses_serve_job_url(monkeypatch):
+    monkeypatch.setenv("HANDOFF_BASE_URL", "http://localhost:20001/v1")
+    client = make_client(load(ModelConfig, "models", "student_qwen"))
+    assert str(client.base_url).startswith("http://localhost:20001/v1")
+
+
+def test_gemini_client_needs_key(monkeypatch):
+    model = load(ModelConfig, "models", "teacher_flash_38")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    with pytest.raises(SystemExit, match="GEMINI_API_KEY"):
+        make_client(model)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    client = make_client(model)
+    assert "generativelanguage.googleapis.com" in str(client.base_url)
+    assert client.api_key == "k"
+
+
+def test_gemini_key_read_from_env_file(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    llm.ENV_FILE.write_text("GEMINI_API_KEY=from-file\n")
+    assert make_client(load(ModelConfig, "models", "teacher_flash_38")).api_key == "from-file"
+
+
+def test_real_env_var_beats_env_file(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "from-shell")
+    llm.ENV_FILE.write_text("GEMINI_API_KEY=from-file\n")
+    assert make_client(load(ModelConfig, "models", "teacher_flash_38")).api_key == "from-shell"
+
+
+class FakeCompletions:
+    def __init__(self, usage):
+        self.usage, self.kwargs = usage, None
+
+    async def create(self, **kwargs):
+        from openai.types.chat import ChatCompletion
+        self.kwargs = kwargs
+        return ChatCompletion.model_validate({
+            "id": "x", "object": "chat.completion", "created": 0, "model": "m", "usage": self.usage,
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "391"}}],
+        })
+
+
+def fake_client(usage):
+    from types import SimpleNamespace
+    completions = FakeCompletions(usage)
+    return SimpleNamespace(chat=SimpleNamespace(completions=completions)), completions
+
+
+@pytest.mark.parametrize("model_name, usage, kwargs, out, reasoning", [
+    # Gemini: thinking only shows up in total_tokens; no seed, called by model_id.
+    ("teacher_flash_38", {"prompt_tokens": 18, "completion_tokens": 3, "total_tokens": 97},
+     {"model": "gemini-3.8-flash"}, 79, 76),
+    # vLLM: thinking is inside completion_tokens; seed sent, called by config name.
+    ("student_qwen", {"prompt_tokens": 18, "completion_tokens": 79, "total_tokens": 97,
+                      "completion_tokens_details": {"reasoning_tokens": 76}},
+     {"model": "student_qwen", "seed": 0}, 79, 76),
+])
+def test_chat_per_backend(model_name, usage, kwargs, out, reasoning):
+    import asyncio
+    client, completions = fake_client(usage)
+    r = asyncio.run(llm.chat(client, load(ModelConfig, "models", model_name), [], seed=0))
+    assert (r.out_tokens, r.reasoning_tokens) == (out, reasoning)
+    assert kwargs.items() <= completions.kwargs.items()
+    assert ("seed" in completions.kwargs) == ("seed" in kwargs)

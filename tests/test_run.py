@@ -23,7 +23,7 @@ def test_baseline_run_resumes_without_duplicates(tmp_path, monkeypatch):
         gold = next(g for profile, g in gold_by_profile.items() if profile in messages[0]["content"])
         return Response(gold, 1, 1, 0, "stop", 0.0)
 
-    monkeypatch.setattr(run, "make_client", lambda: None)
+    monkeypatch.setattr(run, "make_client", lambda model: None)
     monkeypatch.setattr(run, "chat", fake_chat)
     asyncio.run(run.main())
 

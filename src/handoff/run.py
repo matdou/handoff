@@ -1,7 +1,9 @@
 """Run a no-memory baseline over one benchmark stream and write one JSONL row per task.
 
-Usage (inside serve_and_run.sbatch, so a vLLM server is up):
+Usage, student (inside serve_and_run.sbatch, so a vLLM server is up):
   python -m handoff.run --condition no_memory_student --model student_qwen --benchmark math500 --seed 0
+Usage, teacher (Gemini API, needs $GEMINI_API_KEY, runs anywhere):
+  python -m handoff.run --condition no_memory_teacher --model teacher_flash_38 --benchmark math500 --limit 10
 
 Rerunning the same command resumes: tasks that already have a row are skipped.
 """
@@ -23,7 +25,7 @@ from handoff.llm import chat, make_client
 def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--condition", required=True)
-    p.add_argument("--model", required=True, help="student model config, e.g. student_qwen")
+    p.add_argument("--model", required=True, help="model config for the actor, e.g. student_qwen or teacher_flash_38")
     p.add_argument("--benchmark", help="defaults to the condition's benchmark")
     p.add_argument("--seed", type=int, default=0, help="stream order and sampling seed")
     p.add_argument("--concurrency", type=int, default=16, help="tasks in flight at once")
@@ -47,8 +49,8 @@ def read_rows(path: Path) -> list[dict]:
 async def main():
     args = parse_args()
     condition = load(ConditionConfig, "conditions", args.condition)
-    if condition.memory or condition.phase2 or condition.phase1.actors != ["student"]:
-        raise SystemExit("Only the no-memory student baseline is implemented so far.")
+    if condition.memory or condition.phase2 or len(condition.phase1.actors) != 1:
+        raise SystemExit("Only the no-memory single-actor baselines are implemented so far.")
     model = load(ModelConfig, "models", args.model)
     benchmark_name = args.benchmark or condition.benchmark
     bench = BENCHMARKS[benchmark_name]
@@ -78,7 +80,7 @@ async def main():
     todo = [(idx, tasks[task_id]) for idx, task_id in enumerate(stream) if idx not in done]
     print(f"{run_id}: {len(done)} done, {len(todo)} to go")
 
-    client = make_client()
+    client = make_client(model)
     limit = asyncio.Semaphore(args.concurrency)
 
     with items_path.open("a") as out:

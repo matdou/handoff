@@ -8,6 +8,7 @@ dependencies = [
     "datasets>=3",
     "math-verify>=0.7",
     "openai>=1",
+    "python-dotenv>=1",
 ]
 
 [project.optional-dependencies]

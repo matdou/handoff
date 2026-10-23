@@ -17,12 +17,11 @@ fi
 
 uv sync --extra serve
 
-# Download each student at the revision pinned in its config.
-for MODEL in student_gemma student_qwen; do
-  ID=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').model_id)")
-  REV=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').revision)")
-  uv run hf download "$ID" --revision "$REV"
-done
+# Download only the gemma student at the revision pinned in its config.
+MODEL=student_gemma
+ID=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').model_id)")
+REV=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').revision)")
+uv run hf download "$ID" --revision "$REV"
 
 # Check that the GPU stack imports.
 uv run python -c "import torch, vllm; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'vllm', vllm.__version__)"

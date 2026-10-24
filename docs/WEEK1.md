@@ -23,6 +23,16 @@ All runs: no memory, one A6000, 16 tasks in flight, model-card sampling. Times a
 - Invalid DDXPlus answers (not one of the 49 labels) stay under 1% everywhere.
 - Gemma ignored a plain "put your answer in \boxed{}" (463/500 unboxed); the explicit last-line instruction in `bench/math500.py` fixed it.
 
+## BFCL multi-turn, full 800 tasks (seed 0, thinking on)
+
+| Student | Overall | base | miss_func | miss_param | long_context | Time |
+|---|---|---|---|---|---|---|
+| Gemma 4 E4B | **42.5%** | 55.5% | 41.0% | 41.0% | 32.5% | 59 min |
+| Qwen3.5-9B | 32.0% | 43.0% | 33.5% | 28.0% | 23.5% | 1h35 |
+
+- ~4% of tasks (36 Gemma, 32 Qwen) outgrow the 32k context and count as failures, mostly long_context.
+- Qwen's most common failure is a turn with no valid calls (298 tasks vs 154 for Gemma).
+
 ## BFCL multi-turn pilot (first 50 tasks of the seed-0 stream, all 4 categories mixed)
 
 | Student | Thinking | Accuracy | Model calls/task | Input / output tokens per task | Time (50 tasks) |

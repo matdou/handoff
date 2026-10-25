@@ -1,0 +1,4 @@
+name: bfcl
+dataset: bfcl-eval==2026.3.23  # data ships inside the pip package
+split: base,miss_func,miss_param,long_context  # BFCL v4 multi-turn categories, 200 tasks each
+n_items: 800

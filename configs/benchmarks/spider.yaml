@@ -1,0 +1,7 @@
+name: spider
+dataset: appier-ai-research/StreamBench
+subset: spider
+split: test
+n_items: 2147
+databases: Chinastark/spider_datasets  # re-host of the official Spider test databases (40 used, 27 MB)
+databases_revision: 56fce005ebaf3947dcd6418b7cbd7544da1f1530

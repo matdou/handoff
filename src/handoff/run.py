@@ -86,14 +86,21 @@ async def main():
     with items_path.open("a") as out:
         async def solve(idx, task):
             async with limit:
-                response = await chat(client, model, bench.format_prompt(task, memories=[]), seed=args.seed)
-            grade = bench.grade(task, response.text)
+                if hasattr(bench, "solve"):  # multi-turn benchmarks run their own conversation loop
+                    prediction, responses = await bench.solve(client, model, task, memories=[], seed=args.seed)
+                else:
+                    response = await chat(client, model, bench.format_prompt(task, memories=[]), seed=args.seed)
+                    prediction, responses = response.text, [response]
+            grade = bench.grade(task, prediction)
             out.write(json.dumps({
                 "run_id": run_id, "idx": idx, "task_id": task.id, "phase": 1, "actor_model": model.name,
-                "prediction": response.text, "extracted_answer": grade.extracted, "correct": grade.correct,
-                "gold": task.gold, "finish_reason": response.finish_reason,
-                "tokens": {"in": response.in_tokens, "out": response.out_tokens, "reasoning": response.reasoning_tokens},
-                "latency_s": response.latency_s, "timestamp": time.time(),
+                "prediction": prediction, "extracted_answer": grade.extracted, "correct": grade.correct,
+                "gold": task.gold, "finish_reason": responses[-1].finish_reason if responses else None,
+                "n_calls": len(responses),
+                "texts": [r.text for r in responses] if hasattr(bench, "solve") else None,  # multi-turn: every raw reply
+                "tokens": {"in": sum(r.in_tokens for r in responses), "out": sum(r.out_tokens for r in responses),
+                           "reasoning": sum(r.reasoning_tokens for r in responses)},
+                "latency_s": round(sum(r.latency_s for r in responses), 2), "timestamp": time.time(),
             }) + "\n")
             out.flush()
 

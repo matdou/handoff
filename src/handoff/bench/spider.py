@@ -70,7 +70,7 @@ def format_prompt(task: Task, memories: list[str]) -> list[dict]:
 
 
 def extract_sql(output: str) -> str | None:
-    blocks = re.findall(r"```(?:sql)?\s*(.*?)```", output, re.DOTALL | re.IGNORECASE)
+    blocks = re.findall(r"```[a-zA-Z]*\s*(.*?)```", output, re.DOTALL)  # any language tag: sql, sqlite, ...
     sql = blocks[-1] if blocks else output
     return sql.strip().rstrip(";").strip() or None
 

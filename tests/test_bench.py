@@ -79,6 +79,7 @@ def test_loader_count_and_gold_grades_100(name):
     ("```sql\nSELECT count(*) FROM club;\n```", "SELECT count(*) FROM club"),
     ("Here:\n```SQL\nSELECT 1\n```\nand better:\n```sql\nSELECT 2\n```", "SELECT 2"),
     ("SELECT name FROM club", "SELECT name FROM club"),
+    ("```sqlite\nSELECT name FROM club\n```", "SELECT name FROM club"),
     ("", None),
 ])
 def test_spider_extract_sql(output, sql):

@@ -65,6 +65,8 @@ def parse_calls(text: str) -> list[str]:
     so nothing the model wrote is executed as code. Raises on anything that isn't a list of calls."""
     text = text.strip("`\n ")
     tree = ast.parse(f"[{text.strip('[]')}]", mode="eval")
+    if not isinstance(tree.body, ast.List):  # e.g. "[f()][g()]" parses as indexing, not a list
+        raise ValueError(f"not a list of calls: {text[:80]}")
     calls = []
     for node in tree.body.elts:
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):

@@ -35,6 +35,7 @@ Jobs run entirely on the cluster, so you can close your laptop once they're subm
 ## More
 
 - [docs/INSOMNIA.md](docs/INSOMNIA.md): cluster rules and gotchas (account, GPUs, storage, bad nodes).
+- [docs/GEMINI.md](docs/GEMINI.md): Gemini API key setup and running the teacher models.
 - [docs/WEEK1.md](docs/WEEK1.md): baseline results so far.
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

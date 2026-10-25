@@ -1,13 +1,14 @@
 [project]
 name = "handoff"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.11, <3.15"
 dependencies = [
     "pydantic>=2",
     "pyyaml>=6",
     "datasets>=3",
     "math-verify>=0.7",
     "openai>=1",
+    "python-dotenv>=1",
     "bfcl-eval==2026.3.23",
     "matplotlib>=3.8",
 ]

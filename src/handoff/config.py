@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 Role = Literal["teacher", "student"]
+Backend = Literal["vllm", "gemini"]  # see handoff.llm.BACKENDS
 
 
 class Strict(BaseModel):
@@ -18,11 +19,19 @@ class Strict(BaseModel):
 class ModelConfig(Strict):
     name: str
     model_id: str
+    backend: Backend = "vllm"
     revision: str | None = None
     max_model_len: int | None = None
     reasoning_parser: str | None = None
     max_tokens: int | None = None
     sampling: dict = {}  # passed as-is to the API (temperature, top_p, top_k, ...)
+
+    @model_validator(mode="after")
+    def _check(self):
+        served = {"revision": self.revision, "max_model_len": self.max_model_len, "reasoning_parser": self.reasoning_parser}
+        if self.backend != "vllm" and any(v is not None for v in served.values()):
+            raise ValueError(f"revision, max_model_len and reasoning_parser are vllm-only, not for backend {self.backend}")
+        return self
 
 
 class BenchmarkConfig(Strict):

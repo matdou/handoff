@@ -8,3 +8,4 @@ results/
 slurm-*.out
 __pycache__/
 .venv/
+plots/

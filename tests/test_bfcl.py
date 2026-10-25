@@ -21,6 +21,7 @@ def test_parse_calls(text, calls):
     "Which file do you mean?",           # plain text ends the turn
     "[os.system('rm -rf /')]",           # attribute calls are not allowed
     "[cat(file_name=open('/etc/passwd'))]",  # only literal arguments
+    "[ls()][cd(folder='a')]",                # two lists back to back (parses as indexing)
 ])
 def test_parse_calls_rejects(text):
     with pytest.raises((SyntaxError, ValueError)):

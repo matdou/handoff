@@ -7,8 +7,10 @@ from handoff.llm import make_client
 
 @pytest.fixture(autouse=True)
 def no_real_env_file(tmp_path, monkeypatch):
-    """Keep a developer's real .env out of these tests."""
+    """Keep a developer's real .env and key out of these tests, and undo whatever load_dotenv sets."""
     monkeypatch.setattr(llm, "ENV_FILE", tmp_path / ".env")
+    monkeypatch.setenv("GEMINI_API_KEY", "")  # records the original value so teardown restores it
+    monkeypatch.delenv("GEMINI_API_KEY")
 
 
 def test_vllm_client_uses_serve_job_url(monkeypatch):
@@ -62,6 +64,10 @@ def fake_client(usage):
 @pytest.mark.parametrize("model_name, usage, kwargs, out, reasoning", [
     # Gemini: thinking only shows up in total_tokens; no seed, called by model_id.
     ("teacher_flash_38", {"prompt_tokens": 18, "completion_tokens": 3, "total_tokens": 97},
+     {"model": "gemini-3.8-flash"}, 79, 76),
+    # Gemini also reporting reasoning_tokens must not count the same thinking twice.
+    ("teacher_flash_38", {"prompt_tokens": 18, "completion_tokens": 3, "total_tokens": 97,
+                          "completion_tokens_details": {"reasoning_tokens": 76}},
      {"model": "gemini-3.8-flash"}, 79, 76),
     # vLLM: thinking is inside completion_tokens; seed sent, called by config name.
     ("student_qwen", {"prompt_tokens": 18, "completion_tokens": 79, "total_tokens": 97,

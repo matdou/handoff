@@ -2,6 +2,8 @@ import asyncio
 import json
 import sys
 
+import pytest
+
 from handoff import run
 from handoff.llm import Response
 
@@ -30,3 +32,9 @@ def test_baseline_run_resumes_without_duplicates(tmp_path, monkeypatch):
     rows = run.read_rows(items)
     assert sorted(r["idx"] for r in rows) == list(range(len(gold_by_profile)))
     assert all(r["correct"] for r in rows)
+
+
+def test_model_must_match_condition_role(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", "no_memory_teacher", "--model", "student_qwen"])
+    with pytest.raises(SystemExit, match="needs a teacher model"):
+        asyncio.run(run.main())

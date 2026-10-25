@@ -29,8 +29,6 @@ class ModelConfig(Strict):
     @model_validator(mode="after")
     def _check(self):
         served = {"revision": self.revision, "max_model_len": self.max_model_len, "reasoning_parser": self.reasoning_parser}
-        if self.backend == "vllm" and None in served.values():
-            raise ValueError("backend vllm needs revision, max_model_len and reasoning_parser")
         if self.backend != "vllm" and any(v is not None for v in served.values()):
             raise ValueError(f"revision, max_model_len and reasoning_parser are vllm-only, not for backend {self.backend}")
         return self
@@ -42,6 +40,8 @@ class BenchmarkConfig(Strict):
     subset: str | None = None
     split: str
     n_items: int
+    databases: str | None = None  # HF repo with the SQLite files (Spider)
+    databases_revision: str | None = None
 
 
 class PhaseConfig(Strict):

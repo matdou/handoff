@@ -28,7 +28,6 @@ def test_invalid_conditions_rejected(bad):
 
 
 @pytest.mark.parametrize("bad", [
-    {"backend": "vllm"},  # missing the served-model fields
     {"backend": "gemini", "revision": "abc"},  # vLLM-only field on an API model
     {"backend": "openrouter"},
 ])

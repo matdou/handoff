@@ -1,7 +1,7 @@
 [project]
 name = "handoff"
 version = "0.1.0"
-requires-python = ">=3.11"
+requires-python = ">=3.11, <3.15"
 dependencies = [
     "pydantic>=2",
     "pyyaml>=6",
@@ -9,6 +9,7 @@ dependencies = [
     "math-verify>=0.7",
     "openai>=1",
     "python-dotenv>=1",
+    "bfcl-eval==2026.3.23",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +24,13 @@ serve = [
 
 [dependency-groups]
 dev = ["pytest>=8"]
+
+# bfcl-eval declares ~30 heavy dependencies (pinned numpy 1.26, faiss, mistral, ...).
+# We only use its multi-turn data, simulated APIs and checker, which need just mpmath.
+[[tool.uv.dependency-metadata]]
+name = "bfcl-eval"
+version = "2026.3.23"
+requires-dist = ["mpmath"]
 
 [[tool.uv.index]]
 name = "pytorch-cu129"

@@ -31,6 +31,8 @@ class BenchmarkConfig(Strict):
     subset: str | None = None
     split: str
     n_items: int
+    databases: str | None = None  # HF repo with the SQLite files (Spider)
+    databases_revision: str | None = None
 
 
 class PhaseConfig(Strict):

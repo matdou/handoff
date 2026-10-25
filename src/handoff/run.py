@@ -52,6 +52,9 @@ async def main():
     if condition.memory or condition.phase2 or len(condition.phase1.actors) != 1:
         raise SystemExit("Only the no-memory single-actor baselines are implemented so far.")
     model = load(ModelConfig, "models", args.model)
+    role = condition.phase1.actors[0]
+    if not model.name.startswith(f"{role}_"):
+        raise SystemExit(f"{args.condition} needs a {role} model ({role}_*), got {model.name}")
     benchmark_name = args.benchmark or condition.benchmark
     bench = BENCHMARKS[benchmark_name]
 

@@ -70,11 +70,12 @@ async def chat(client: AsyncOpenAI, model: ModelConfig, messages: list[dict], se
     details = r.usage.completion_tokens_details
     # Gemini leaves thinking out of completion_tokens and only counts it in total_tokens (0 for vLLM).
     hidden = r.usage.total_tokens - r.usage.prompt_tokens - r.usage.completion_tokens
+    reported = (details.reasoning_tokens or 0) if details else 0
     return Response(
         text=message.content or "",
         in_tokens=r.usage.prompt_tokens,
         out_tokens=r.usage.completion_tokens + hidden,
-        reasoning_tokens=((details.reasoning_tokens or 0) if details else 0) + hidden,
+        reasoning_tokens=reported or hidden,  # never both: that would count the same thinking twice
         finish_reason=r.choices[0].finish_reason,
         latency_s=round(time.time() - start, 2),
     )

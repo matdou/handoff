@@ -23,6 +23,18 @@ All runs: no memory, one A6000, 16 tasks in flight, model-card sampling. Times a
 - Invalid DDXPlus answers (not one of the 49 labels) stay under 1% everywhere.
 - Gemma ignored a plain "put your answer in \boxed{}" (463/500 unboxed); the explicit last-line instruction in `bench/math500.py` fixed it.
 
+## Spider pilot (first 50 tasks of the seed-0 stream, execution accuracy)
+
+| Student | Thinking | Accuracy | Out tokens/task |
+|---|---|---|---|
+| Gemma 4 E4B | off | 82% | 64 |
+| Gemma 4 E4B | on | 82% | 421 |
+| Qwen3.5-9B | off | 64% | 46 |
+| Qwen3.5-9B | on | 80% | 2.0k |
+
+- Less headroom than BFCL or DDXPlus. Many "wrong" answers are near-misses that standard execution accuracy counts as wrong (e.g. missing `DISTINCT`, an extra column).
+- Spider (2018) is now fairly easy for small models; BIRD (also in StreamBench, 1,534 test tasks) is the harder text-to-SQL option.
+
 ## BFCL multi-turn, full 800 tasks (seed 0, thinking on)
 
 | Student | Overall | base | miss_func | miss_param | long_context | Time |

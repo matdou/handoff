@@ -1,5 +1,5 @@
 #!/bin/bash
-# One-time setup (rerun after changing dependencies): install uv, build the venv, download the students.
+# One-time setup (rerun after changing dependencies): install uv, build the venv, download the models.
 #
 # Usage (from the repo root): source infra/env.sh && sbatch infra/slurm/setup.sbatch
 #SBATCH -J handoff_setup
@@ -17,11 +17,12 @@ fi
 
 uv sync --extra serve
 
-# Download only the gemma student at the revision pinned in its config.
-MODEL=student_gemma
-ID=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').model_id)")
-REV=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').revision)")
-uv run hf download "$ID" --revision "$REV"
+# Download the Gemma student and the ReasoningBank embedder at the revisions pinned in their configs.
+for MODEL in student_gemma embedder_qwen; do
+  ID=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').model_id)")
+  REV=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').revision)")
+  uv run hf download "$ID" --revision "$REV"
+done
 
 # Check that the GPU stack imports.
-uv run python -c "import torch, vllm; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'vllm', vllm.__version__)"
+uv run python -c "import torch, vllm, sentence_transformers; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'vllm', vllm.__version__)"

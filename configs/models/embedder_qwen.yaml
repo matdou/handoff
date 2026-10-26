@@ -1,0 +1,4 @@
+# Embeds task texts for ReasoningBank retrieval. Runs inside the run process (sentence-transformers), next to vLLM.
+name: embedder_qwen
+model_id: Qwen/Qwen3-Embedding-0.6B
+revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3

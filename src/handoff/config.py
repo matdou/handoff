@@ -1,14 +1,15 @@
 """Load and validate the YAML configs under configs/."""
 
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StrictInt, model_validator
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 Role = Literal["teacher", "student"]
+Fraction = Annotated[float, Field(gt=0, lt=1)]
 
 
 class Strict(BaseModel):
@@ -33,6 +34,14 @@ class BenchmarkConfig(Strict):
     n_items: int
 
 
+class MemoryConfig(Strict):
+    name: str
+    embedder: str
+    top_k: PositiveInt
+    batch_size: PositiveInt
+    max_tokens: PositiveInt
+
+
 class PhaseConfig(Strict):
     actors: list[Role]
     judge: Role | None = None
@@ -51,7 +60,8 @@ class PhaseConfig(Strict):
 class ConditionConfig(Strict):
     name: str
     benchmark: str
-    handoff_at: int | None = None
+    # Stream position where phase 2 starts, or a fraction of the stream (strict, so 1.0 or true can't pass as position 1).
+    handoff_at: Annotated[StrictInt, Field(gt=0)] | Fraction | None = None
     phase1: PhaseConfig
     phase2: PhaseConfig | None = None
     memory: bool = False

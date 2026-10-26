@@ -1,29 +1,35 @@
-"""Run a no-memory baseline over one benchmark stream and write one JSONL row per task.
+"""Run a condition over one benchmark stream and write one JSONL row per task.
 
 Usage (inside serve_and_run.sbatch, so a vLLM server is up):
-  python -m handoff.run --condition no_memory_student --model student_qwen --benchmark math500 --seed 0
+  python -m handoff.run --condition full_stream_student --model student_gemma --benchmark math500 --seed 0
 
+With memory (ReasoningBank), each task first retrieves memory items learned from earlier tasks. In a learning phase,
+the judge then labels the answer and the extractor turns it into new memory items, saved in the task's row.
 Rerunning the same command resumes: tasks that already have a row are skipped.
 """
 
 import argparse
 import asyncio
+import itertools
 import json
 import os
 import subprocess
 import time
 from pathlib import Path
 
+from handoff import reasoningbank
 from handoff.bench import BENCHMARKS
 from handoff.bench.streams import load_stream
-from handoff.config import ConditionConfig, ModelConfig, load
-from handoff.llm import chat, make_client
+from handoff.config import ConditionConfig, MemoryConfig, ModelConfig, PhaseConfig, load
+from handoff.llm import make_embedder, make_llm
+from handoff.memory import MemoryBank
 
 
 def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--condition", required=True)
-    p.add_argument("--model", required=True, help="student model config, e.g. student_qwen")
+    p.add_argument("--model", help="student model config, e.g. student_gemma")
+    p.add_argument("--teacher", help="teacher model config")
     p.add_argument("--benchmark", help="defaults to the condition's benchmark")
     p.add_argument("--seed", type=int, default=0, help="stream order and sampling seed")
     p.add_argument("--concurrency", type=int, default=16, help="tasks in flight at once")
@@ -44,16 +50,54 @@ def read_rows(path: Path) -> list[dict]:
     return rows
 
 
+def resolve_handoff(condition: ConditionConfig, n_tasks: int) -> ConditionConfig:
+    """Turn a fractional handoff_at into a stream position: 0.5 of a 500-task stream is 250."""
+    if isinstance(condition.handoff_at, float):
+        return condition.model_copy(update={"handoff_at": int(condition.handoff_at * n_tasks)})
+    return condition
+
+
+def accuracy(rows: list[dict]) -> str:
+    return f"{sum(r['correct'] for r in rows) / len(rows):.3f} ({len(rows)} tasks)" if rows else "n/a"
+
+
+def phase_at(condition: ConditionConfig, idx: int) -> tuple[int, PhaseConfig]:
+    if condition.handoff_at is not None and idx >= condition.handoff_at:
+        return 2, condition.phase2
+    return 1, condition.phase1
+
+
+def batch_start(condition: ConditionConfig, memory: MemoryConfig | None, idx: int) -> int:
+    """Tasks run in batches: a batch runs all at once and sees only the memories learned before it.
+    A learning phase runs memory.batch_size tasks at a time; any other phase is a single batch."""
+    number, phase = phase_at(condition, idx)
+    start = condition.handoff_at if number == 2 else 0
+    if not phase.learn:
+        return start
+    return start + (idx - start) // memory.batch_size * memory.batch_size
+
+
 async def main():
     args = parse_args()
     condition = load(ConditionConfig, "conditions", args.condition)
-    if condition.memory or condition.phase2 or condition.phase1.actors != ["student"]:
-        raise SystemExit("Only the no-memory student baseline is implemented so far.")
-    model = load(ModelConfig, "models", args.model)
+    memory = load(MemoryConfig, "memory", "reasoningbank") if condition.memory else None
+    phases = [p for p in (condition.phase1, condition.phase2) if p]
+    if any(len(p.actors) != 1 for p in phases):
+        raise SystemExit("Phases with several actors (q3a_shadow) aren't supported yet.")
+    used = {role for p in phases for role in (*p.actors, p.judge, p.extractor)}
+    roles = [role for role in ("teacher", "student") if role in used]
+    names = {"teacher": args.teacher, "student": args.model}
+    flags = {"teacher": "--teacher", "student": "--model"}
+    missing = [flags[role] for role in roles if not names[role]]
+    if missing:
+        raise SystemExit(f"{condition.name} needs {' and '.join(missing)}.")
+    llms = {role: make_llm(load(ModelConfig, "models", names[role])) for role in roles}
     benchmark_name = args.benchmark or condition.benchmark
     bench = BENCHMARKS[benchmark_name]
 
-    run_id = f"{condition.name}_{model.name}_{benchmark_name}_seed{args.seed}"
+    run_id = f"{condition.name}_{'_'.join(llm.model.name for llm in llms.values())}_{benchmark_name}_seed{args.seed}"
+    if args.limit:
+        run_id += f"_limit{args.limit}"
     out_dir = Path(os.environ["HANDOFF_RESULTS"]) / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     items_path = out_dir / "items.jsonl"
@@ -63,42 +107,83 @@ async def main():
     items_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
     done = {row["idx"] for row in rows}
 
-    (out_dir / "run.json").write_text(json.dumps({
-        "run_id": run_id,
+    # run.json records the setup that made the rows; resuming them with other settings would mix two runs.
+    setup = {
         "condition": condition.model_dump(),
-        "model": model.model_dump(),
+        "models": {role: llm.model.model_dump() for role, llm in llms.items()},
+        "memory": memory.model_dump() if memory else None,
         "benchmark": benchmark_name,
         "seed": args.seed,
-        "git_commit": subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
-        "started": time.strftime("%Y-%m-%d %H:%M:%S"),
-    }, indent=2))
+    }
+    git = ["git", "describe", "--always", "--dirty", "--abbrev=40"]  # "-dirty": uncommitted changes in the checkout
+    commit = subprocess.run(git, capture_output=True, text=True).stdout.strip()
+    run_json = out_dir / "run.json"
+    if rows and run_json.exists():
+        previous = json.loads(run_json.read_text())
+        changed = [key for key, value in setup.items() if key in previous and previous[key] != value]
+        if changed:
+            raise SystemExit(f"{out_dir} has rows made with a different {', '.join(changed)}. Delete it to start over.")
+    else:
+        run_json.write_text(json.dumps({
+            "run_id": run_id, **setup, "git_commit": commit, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+        }, indent=2))
 
     tasks = {t.id: t for t in bench.load()}
     stream = load_stream(benchmark_name, args.seed)[:args.limit]
+    condition = resolve_handoff(condition, len(stream))
+    bank = None
+    if memory:
+        embedder = make_embedder(load(ModelConfig, "models", memory.embedder))
+        bank = MemoryBank(embedder, [tasks[task_id].prompt for task_id in stream], bench.DOMAIN, memory.top_k)
+        for row in rows:
+            if row.get("extractor"):
+                bank.add(row["idx"], row["extractor"]["items"])
     todo = [(idx, tasks[task_id]) for idx, task_id in enumerate(stream) if idx not in done]
     print(f"{run_id}: {len(done)} done, {len(todo)} to go")
 
-    client = make_client()
     limit = asyncio.Semaphore(args.concurrency)
 
     with items_path.open("a") as out:
-        async def solve(idx, task):
+        async def solve(idx, task, start):
+            number, phase = phase_at(condition, idx)
+            actor = llms[phase.actors[0]]
             async with limit:
-                response = await chat(client, model, bench.format_prompt(task, memories=[]), seed=args.seed)
-            grade = bench.grade(task, response.text)
-            out.write(json.dumps({
-                "run_id": run_id, "idx": idx, "task_id": task.id, "phase": 1, "actor_model": model.name,
-                "prediction": response.text, "extracted_answer": grade.extracted, "correct": grade.correct,
-                "gold": task.gold, "finish_reason": response.finish_reason,
-                "tokens": {"in": response.in_tokens, "out": response.out_tokens, "reasoning": response.reasoning_tokens},
-                "latency_s": response.latency_s, "timestamp": time.time(),
-            }) + "\n")
+                sources = bank.retrieve(idx, before=start) if bank else []
+                memories = [item for source in sources for item in bank.items[source]]
+                response = await reasoningbank.act(actor, bench, task, memories, args.seed)
+                grade = bench.grade(task, response.text)
+                row = {
+                    "run_id": run_id, "idx": idx, "task_id": task.id, "phase": number, "actor_model": actor.model.name,
+                    "memory_from": sources, "prediction": response.text, "extracted_answer": grade.extracted,
+                    "correct": grade.correct, "gold": task.gold, "finish_reason": response.finish_reason,
+                    "tokens": response.tokens(), "latency_s": response.latency_s, "judge": None, "extractor": None,
+                }
+                if phase.learn:
+                    judge, extractor = llms[phase.judge], llms[phase.extractor]
+                    verdict = await reasoningbank.judge(judge, bench, task, response.text, args.seed, memory.max_tokens)
+                    items, extraction = await reasoningbank.extract(
+                        extractor, bench, task, response.text, verdict, args.seed, memory.max_tokens
+                    )
+                    bank.add(idx, items)
+                    row["judge"] = {"model": judge.model.name, "success": verdict.success, "output": verdict.response.text,
+                                    "finish_reason": verdict.response.finish_reason, "tokens": verdict.response.tokens()}
+                    row["extractor"] = {"model": extractor.model.name, "items": items, "output": extraction.text,
+                                        "finish_reason": extraction.finish_reason, "tokens": extraction.tokens()}
+            out.write(json.dumps(row | {"git_commit": commit, "timestamp": time.time()}) + "\n")
             out.flush()
 
-        await asyncio.gather(*(solve(idx, task) for idx, task in todo))
+        for start, batch in itertools.groupby(todo, key=lambda item: batch_start(condition, memory, item[0])):
+            await asyncio.gather(*(solve(idx, task, start) for idx, task in batch))
 
     rows = read_rows(items_path)
-    print(f"done: {len(rows)} rows, accuracy {sum(r['correct'] for r in rows) / len(rows):.3f}")
+    half = len(stream) // 2
+    first, second = [r for r in rows if r["idx"] < half], [r for r in rows if r["idx"] >= half]
+    print(f"done: accuracy {accuracy(rows)}, first half {accuracy(first)}, second half {accuracy(second)}")
+    judged = [r for r in rows if r.get("judge")]
+    if judged:
+        agreement = sum(bool(r["judge"]["success"]) == r["correct"] for r in judged) / len(judged)
+        unreadable = sum(r["judge"]["success"] is None for r in judged)
+        print(f"judge agrees with the grader on {agreement:.3f} of {len(judged)} tasks ({unreadable} unreadable verdicts)")
 
 
 if __name__ == "__main__":

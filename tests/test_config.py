@@ -1,9 +1,9 @@
 import pytest
 from pydantic import ValidationError
 
-from handoff.config import CONFIG_DIR, BenchmarkConfig, ConditionConfig, ModelConfig, load
+from handoff.config import CONFIG_DIR, BenchmarkConfig, ConditionConfig, MemoryConfig, ModelConfig, load
 
-KINDS = {"models": ModelConfig, "benchmarks": BenchmarkConfig, "conditions": ConditionConfig}
+KINDS = {"models": ModelConfig, "benchmarks": BenchmarkConfig, "conditions": ConditionConfig, "memory": MemoryConfig}
 
 
 @pytest.mark.parametrize("path", sorted(CONFIG_DIR.glob("*/*.yaml")), ids=lambda p: p.stem)
@@ -19,6 +19,10 @@ BASE = {"name": "x", "benchmark": "math500", "max_cost_usd": 1}
     {"phase1": {"actors": ["student"], "learn": True}, "memory": True},
     {"phase1": {"actors": ["student"], "judge": "student", "extractor": "student", "learn": True}},
     {"phase1": {"actors": ["student"], "learn": False}, "handoff_at": 100},
+    {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": 1.5},
+    {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": 0},
+    {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": 1.0},
+    {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": True},
     {"phase1": {"actors": ["oracle"], "learn": False}},
     {"phase1": {"actors": ["student"], "learn": False}, "typo": 1},
 ])

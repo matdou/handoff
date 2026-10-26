@@ -16,9 +16,14 @@ class GradeResult:
     extracted: str | None  # the answer we parsed from the model output (None if none found)
 
 
+MEMORY_INTRO = (
+    "Below are some memory items accumulated from past tasks that may be helpful to solve the task. "
+    "You can use them when you feel they are relevant."
+)
+
+
 def with_memories(prompt: str, memories: list[str]) -> str:
-    """Prepend retrieved memory items to a prompt (no-op when there are none)."""
+    """Prepend retrieved memory items to a prompt, introduced as in ReasoningBank (no-op when there are none)."""
     if not memories:
         return prompt
-    notes = "\n".join(f"- {m}" for m in memories)
-    return f"Notes from past tasks that may help:\n{notes}\n\n{prompt}"
+    return "\n\n".join([MEMORY_INTRO, *memories, f"# Task\n{prompt}"])

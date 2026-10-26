@@ -11,5 +11,5 @@
 - Driver versions vary by node, so check `nvidia-smi` in the job. `ins091` kills free jobs and `ins082` gave "CUDA unknown error" (Oct 2026): `--exclude` them. Your jobs can share a node, so derive ports from `$SLURM_JOB_ID`.
 - Compute nodes reach the internet (HF, PyPI, Gemini API all OK), so the teacher can be called from inside jobs.
 - `free` jobs have the lowest priority. Ask for the shortest `-t` that fits: a 1h job starts hours sooner than a 12h one.
-- Setup: `source infra/env.sh && sbatch infra/slurm/setup.sbatch` (~1h the first time). Serve and run: `sbatch [-t 1:00:00] infra/slurm/serve_and_run.sbatch <student_gemma|student_qwen> [cmd]`. A cold start takes ~6 min.
+- Setup: `source infra/env.sh && sbatch infra/slurm/setup.sbatch` (~1h the first time). Serve and run: `sbatch -t <time> infra/slurm/serve_and_run.sbatch <student_gemma|student_gemma_think> [cmd]` (both start the same server). vLLM starts in ~6 min on a warm node, but can take 30–40+ min on a node with cold caches or when many jobs start at once (they all read the model from the shared storage). The script waits up to 60 min for vLLM, so leave room for that in `-t`.
 - Jobs run fully on the cluster: the laptop is only for syncing code and submitting. Submit, then check back later; no tight polling.

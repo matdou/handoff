@@ -1,9 +1,13 @@
 #!/bin/bash
-# Start a vLLM server for one student, run a command against it, then stop the server.
+# Start a vLLM server for each model, run a command against them, then stop the servers.
 #
 # Usage (from the repo root, after `source infra/env.sh`):
-#   sbatch infra/slurm/serve_and_run.sbatch <model_config> [command...]
-# The command can reach the server at $HANDOFF_BASE_URL. Without a command, a smoke test runs.
+#   sbatch infra/slurm/serve_and_run.sbatch <model_config>[,<model_config>...] [command...]
+# Each server gets its own GPU, so ask for one per model, e.g. for the student and a vLLM-served teacher:
+#   sbatch --gres=gpu:A6000:2 infra/slurm/serve_and_run.sbatch student_gemma,teacher_proxy [command...]
+# A server registers its weights under their HF id, so every config of those weights (e.g. thinking on or off) can
+# use it. The command finds the servers in $HANDOFF_VLLM_URLS ("<model_id>=<url> ...", read by handoff.llm).
+# Without a command, a smoke test runs.
 #SBATCH -J handoff
 #SBATCH --gres=gpu:A6000:1
 #SBATCH -c 8
@@ -12,50 +16,62 @@
 #SBATCH -o slurm-%j.out
 set -euo pipefail
 source infra/env.sh
-MODEL=$1
+IFS=, read -ra MODELS <<< "$1"
 shift
+IFS=, read -ra GPUS <<< "${CUDA_VISIBLE_DEVICES:-}"  # the GPUs Slurm gave this job
+if [ ${#MODELS[@]} -gt ${#GPUS[@]} ]; then
+  echo "${#MODELS[@]} models need ${#MODELS[@]} GPUs (sbatch --gres=gpu:A6000:${#MODELS[@]}), this job has ${#GPUS[@]}"
+  exit 1
+fi
 
-# Read one field from configs/models/$MODEL.yaml
+# Read one field of a model config: cfg <model_config> <field>
 cfg() {
-  uv run --no-sync python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').$1)"
+  uv run --no-sync python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$1').$2)"
 }
 
-# Port from the job id, because two of our jobs can land on the same node.
-PORT=$((20000 + SLURM_JOB_ID % 20000))
-export HANDOFF_BASE_URL=http://localhost:$PORT/v1
-LOG=$HANDOFF_RESULTS/vllm/$SLURM_JOB_ID.log
 mkdir -p "$HANDOFF_RESULTS/vllm"
-
-# Start the server in the background (stdbuf: write the log line by line).
-stdbuf -oL -eL uv run --no-sync vllm serve "$(cfg model_id)" \
-  --revision "$(cfg revision)" \
-  --served-model-name "$MODEL" \
-  --port "$PORT" \
-  --max-model-len "$(cfg max_model_len)" \
-  --reasoning-parser "$(cfg reasoning_parser)" \
-  --gpu-memory-utilization 0.90 \
-  --enable-prefix-caching \
-  > "$LOG" 2>&1 &
-SERVER_PID=$!
-
-# Stop the server whenever this script exits.
-trap 'kill $SERVER_PID' EXIT
-
-# Wait until the server is up (a first cold start can take ~20 min).
-echo "Waiting for vLLM, log: $LOG"
-until curl -sf "localhost:$PORT/health" > /dev/null; do
-  if ! ps -p $SERVER_PID > /dev/null; then echo "vLLM crashed:"; tail -50 "$LOG"; exit 1; fi
-  if [ $SECONDS -gt 2400 ]; then echo "vLLM not ready after 40 min"; exit 1; fi
-  sleep 10
+PIDS=() PORTS=() LOGS=()
+HANDOFF_VLLM_URLS=""
+for i in "${!MODELS[@]}"; do
+  MODEL=${MODELS[$i]}
+  PORTS+=($((20000 + SLURM_JOB_ID % 10000 * 4 + i)))  # from the job id, because two of our jobs can land on the same node
+  LOGS+=("$HANDOFF_RESULTS/vllm/${SLURM_JOB_ID}_$MODEL.log")
+  # Start the server in the background on its own GPU (stdbuf: write the log line by line).
+  CUDA_VISIBLE_DEVICES=${GPUS[$i]} stdbuf -oL -eL uv run --no-sync vllm serve "$(cfg "$MODEL" model_id)" \
+    --revision "$(cfg "$MODEL" revision)" \
+    --port "${PORTS[$i]}" \
+    --max-model-len "$(cfg "$MODEL" max_model_len)" \
+    --reasoning-parser "$(cfg "$MODEL" reasoning_parser)" \
+    --gpu-memory-utilization 0.90 \
+    --enable-prefix-caching \
+    > "${LOGS[$i]}" 2>&1 &
+  PIDS+=($!)
+  HANDOFF_VLLM_URLS+="$(cfg "$MODEL" model_id)=http://localhost:${PORTS[$i]}/v1 "
+  echo "Waiting for vLLM ($MODEL on GPU ${GPUS[$i]}), log: ${LOGS[$i]}"
 done
-echo "vLLM ready: $MODEL on $(hostname):$PORT"
+export HANDOFF_VLLM_URLS
+
+# Stop the servers whenever this script exits.
+trap 'kill "${PIDS[@]}"' EXIT
+
+# Wait until every server is up (~6 min, but 30-40+ min on a node with cold caches or when many jobs start at once).
+for i in "${!MODELS[@]}"; do
+  until curl -sf "localhost:${PORTS[$i]}/health" > /dev/null; do
+    if ! ps -p "${PIDS[$i]}" > /dev/null; then echo "vLLM crashed:"; tail -50 "${LOGS[$i]}"; exit 1; fi
+    if [ $SECONDS -gt 3600 ]; then echo "vLLM not ready after 60 min"; exit 1; fi
+    sleep 10
+  done
+done
+echo "vLLM ready on $(hostname): $HANDOFF_VLLM_URLS"
 
 if [ $# -gt 0 ]; then
   "$@"
 else
-  curl -s "$HANDOFF_BASE_URL/chat/completions" -H 'Content-Type: application/json' -d @- <<EOF
-{"model": "$MODEL", "max_tokens": 512,
+  for SERVER in $HANDOFF_VLLM_URLS; do  # <model_id>=<url>
+    curl -s "${SERVER#*=}/chat/completions" -H 'Content-Type: application/json' -d @- <<EOF
+{"model": "${SERVER%%=*}", "max_tokens": 512,
  "messages": [{"role": "user", "content": "What is 2+2? Answer with one number."}]}
 EOF
-  echo
+    echo
+  done
 fi

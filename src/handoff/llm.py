@@ -1,6 +1,7 @@
-"""Call a model through an OpenAI-compatible chat API. The model config's `backend` picks where:
+"""Clients for the models in configs/models/. Every ReasoningBank component (actor, judge, extractor) calls its model
+through `LLM.chat`, so any component can run on any model. The model config's `backend` picks where it runs:
 
-- vllm:   a student served by infra/slurm/serve_and_run.sbatch at $HANDOFF_BASE_URL
+- vllm:   a server started by infra/slurm/serve_and_run.sbatch in the same job (see vllm_url)
 - gemini: the Gemini API (OpenAI-compatible endpoint), key from $GEMINI_API_KEY
 
 API keys can also go in a git-ignored .env file at the repo root (see .env.example).
@@ -11,7 +12,9 @@ import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
+import numpy as np
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
@@ -22,17 +25,16 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 @dataclass
 class Backend:
-    base_url: str | None  # None: read from $HANDOFF_BASE_URL (set by the serve job)
+    base_url: str | None  # None: the job's vLLM server for the model (see vllm_url)
     key_env: str | None  # env var holding the API key; None: no key needed
     max_retries: int  # retries on 429/5xx, with the client's exponential backoff
-    served_name: bool  # True: call the model by its config name (vLLM --served-model-name), else by model_id
     seed: bool  # whether the API accepts a sampling seed (Gemini's OpenAI endpoint rejects it with a 400)
 
 
 BACKENDS = {
-    "vllm": Backend(base_url=None, key_env=None, max_retries=2, served_name=True, seed=True),
+    "vllm": Backend(base_url=None, key_env=None, max_retries=2, seed=True),
     "gemini": Backend(base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-                      key_env="GEMINI_API_KEY", max_retries=8, served_name=False, seed=False),
+                      key_env="GEMINI_API_KEY", max_retries=8, seed=False),
 }
 
 
@@ -46,36 +48,87 @@ class Response:
     latency_s: float
 
 
+def token_counts(responses: list[Response]) -> dict:
+    return {"in": sum(r.in_tokens for r in responses), "out": sum(r.out_tokens for r in responses),
+            "reasoning": sum(r.reasoning_tokens for r in responses)}
+
+
+def vllm_url(model: ModelConfig) -> str:
+    """URL of the vLLM server for the model's weights. serve_and_run.sbatch starts one server per model it's given and
+    lists them in $HANDOFF_VLLM_URLS as "<model_id>=<url> ...", so every config of the same weights shares a server."""
+    urls = dict(entry.split("=", 1) for entry in os.environ.get("HANDOFF_VLLM_URLS", "").split())
+    if model.model_id not in urls:
+        raise SystemExit(f"{model.name}: no vLLM server for {model.model_id} in this job. "
+                         "Give its config to serve_and_run.sbatch (several models: student_gemma,teacher_proxy).")
+    return urls[model.model_id]
+
+
 def make_client(model: ModelConfig) -> AsyncOpenAI:
     load_dotenv(ENV_FILE, override=False)
     backend = BACKENDS[model.backend]
-    base_url = backend.base_url or os.environ["HANDOFF_BASE_URL"]
+    base_url = backend.base_url or vllm_url(model)
     if backend.key_env and not os.environ.get(backend.key_env):
         raise SystemExit(f"{model.name} uses backend {model.backend}: set ${backend.key_env}")
     api_key = os.environ[backend.key_env] if backend.key_env else "EMPTY"
     return AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=3600, max_retries=backend.max_retries)
 
 
-async def chat(client: AsyncOpenAI, model: ModelConfig, messages: list[dict], seed: int) -> Response:
-    backend = BACKENDS[model.backend]
-    start = time.time()
-    r = await client.chat.completions.create(
-        model=model.name if backend.served_name else model.model_id,
-        messages=messages,
-        max_tokens=model.max_tokens,
-        **({"seed": seed} if backend.seed else {}),
-        extra_body=model.sampling,
-    )
-    message = r.choices[0].message
-    details = r.usage.completion_tokens_details
-    # Gemini leaves thinking out of completion_tokens and only counts it in total_tokens (0 for vLLM).
-    hidden = r.usage.total_tokens - r.usage.prompt_tokens - r.usage.completion_tokens
-    reported = (details.reasoning_tokens or 0) if details else 0
-    return Response(
-        text=message.content or "",
-        in_tokens=r.usage.prompt_tokens,
-        out_tokens=r.usage.completion_tokens + hidden,
-        reasoning_tokens=reported or hidden,  # never both: that would count the same thinking twice
-        finish_reason=r.choices[0].finish_reason,
-        latency_s=round(time.time() - start, 2),
-    )
+@dataclass
+class LLM:
+    """A model config with its client."""
+
+    model: ModelConfig
+    client: AsyncOpenAI
+
+    async def chat(self, messages: list[dict], seed: int, max_tokens: int | None = None) -> Response:
+        """`max_tokens` replaces the model's own output cap for this call."""
+        backend = BACKENDS[self.model.backend]
+        start = time.time()
+        r = await self.client.chat.completions.create(
+            model=self.model.model_id,  # vLLM registers the weights under their HF id, so all their configs share a server
+            messages=messages,
+            max_tokens=max_tokens or self.model.max_tokens,
+            **({"seed": seed} if backend.seed else {}),
+            extra_body=self.model.sampling,
+        )
+        message = r.choices[0].message
+        details = r.usage.completion_tokens_details
+        # Gemini leaves thinking out of completion_tokens and only counts it in total_tokens (0 for vLLM).
+        hidden = r.usage.total_tokens - r.usage.prompt_tokens - r.usage.completion_tokens
+        reported = (details.reasoning_tokens or 0) if details else 0
+        return Response(
+            text=message.content or "",
+            in_tokens=r.usage.prompt_tokens,
+            out_tokens=r.usage.completion_tokens + hidden,
+            reasoning_tokens=reported or hidden,  # never both: that would count the same thinking twice
+            finish_reason=r.choices[0].finish_reason,
+            latency_s=round(time.time() - start, 2),
+        )
+
+
+def make_llm(model: ModelConfig) -> LLM:
+    """Where a config becomes a client: the backend in the config decides which API it calls."""
+    return LLM(model, make_client(model))
+
+
+class Embedder(Protocol):
+    def embed(self, texts: list[str], instruction: str | None = None) -> np.ndarray:
+        """One unit-length row per text. `instruction` marks the texts as search queries for that purpose."""
+        ...
+
+
+class LocalEmbedder:
+    """An embedding model run in this process with sentence-transformers (on the job's GPU, next to vLLM)."""
+
+    def __init__(self, model: ModelConfig):
+        from sentence_transformers import SentenceTransformer  # cluster-only dependency (the `serve` extra)
+
+        self.encoder = SentenceTransformer(model.model_id, revision=model.revision, model_kwargs={"dtype": "auto"})
+
+    def embed(self, texts: list[str], instruction: str | None = None) -> np.ndarray:
+        prompt = f"Instruct: {instruction}\nQuery:" if instruction else None  # Qwen3-Embedding's query format
+        return self.encoder.encode(texts, prompt=prompt, normalize_embeddings=True)
+
+
+def make_embedder(model: ModelConfig) -> Embedder:
+    return LocalEmbedder(model)

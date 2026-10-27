@@ -10,6 +10,7 @@ import ast
 import importlib.resources
 import itertools
 import json
+from dataclasses import replace
 
 import openai
 from bfcl_eval.constants.default_prompts import (
@@ -23,9 +24,10 @@ from bfcl_eval.eval_checker.multi_turn_eval.multi_turn_utils import execute_mult
 
 from handoff.bench.base import GradeResult, Task, with_memories
 from handoff.config import BenchmarkConfig, load as load_config
-from handoff.llm import chat
+from handoff.llm import LLM
 
 DATA = importlib.resources.files("bfcl_eval") / "data"
+DOMAIN = "function calling"
 
 # BFCL caches each simulated API instance under (name, task id). A fresh name per solve/grade call
 # keeps two attempts at the same task (e.g. MaTTS samples) from sharing state.
@@ -46,6 +48,11 @@ def load() -> list[Task]:
             user_text = "\n".join(m["content"] for turn in entry["question"] for m in turn)
             tasks.append(Task(id=entry["id"], prompt=user_text, gold=gold[entry["id"]], meta=entry))
     return tasks
+
+
+def task_text(task: Task) -> str:
+    """The task as the ReasoningBank judge and extractor see it: the user's requests, turn by turn."""
+    return task.prompt
 
 
 def function_docs(entry: dict) -> tuple[list[dict], dict[str, list[dict]]]:
@@ -86,8 +93,9 @@ def add_message(messages: list[dict], role: str, content: str):
         messages.append({"role": role, "content": content})
 
 
-async def solve(client, model, task: Task, memories: list[str], seed: int):
-    """Run the multi-turn conversation. Returns the calls made, per turn and per step, and every Response."""
+async def solve(llm: LLM, task: Task, memories: list[str], seed: int):
+    """Run the multi-turn conversation. Returns the calls made, per turn and per step, every Response, and the
+    conversation as text (what the ReasoningBank judge and extractor see)."""
     entry = task.meta
     docs, held_out = function_docs(entry)
     system = with_memories(_DEFAULT_SYSTEM_PROMPT.format(functions=json.dumps(docs)), memories)
@@ -96,7 +104,7 @@ async def solve(client, model, task: Task, memories: list[str], seed: int):
     env_name = f"solve{next(_fresh)}"
     # No fixed output cap: a long prompt plus e.g. max_tokens=30000 would exceed the context window and be
     # rejected. vLLM then allows whatever room is left.
-    model = model.model_copy(update={"max_tokens": None})
+    llm = replace(llm, model=llm.model.model_copy(update={"max_tokens": None}))
     trace, responses = [], []
 
     for turn_idx, turn_messages in enumerate(entry["question"]):
@@ -108,10 +116,10 @@ async def solve(client, model, task: Task, memories: list[str], seed: int):
         steps = []
         while True:
             try:
-                response = await chat(client, model, messages, seed)
+                response = await llm.chat(messages, seed)
             except openai.BadRequestError as e:  # e.g. the conversation outgrew the context window
                 print(f"{task.id}: request rejected, task fails: {e}")
-                return trace, responses
+                return trace, responses, transcript(messages)
             responses.append(response)
             add_message(messages, "assistant", response.text)
             try:
@@ -128,9 +136,14 @@ async def solve(client, model, task: Task, memories: list[str], seed: int):
             tool_results = [{"role": "tool", "name": c, "content": r} for c, r in zip(calls, results)]
             add_message(messages, "user", repr(tool_results))
             if len(steps) > MAXIMUM_STEP_LIMIT:
-                return trace, responses  # forced to quit: the task fails
+                return trace, responses, transcript(messages)  # forced to quit: the task fails
         trace.append(steps)
-    return trace, responses
+    return trace, responses, transcript(messages)
+
+
+def transcript(messages: list[dict]) -> str:
+    """The conversation after the system prompt (which lists the functions)."""
+    return "\n\n".join(f"{m['role']}: {m['content']}" for m in messages[1:])
 
 
 def grade(task: Task, trace: list) -> GradeResult:

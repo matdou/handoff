@@ -1,4 +1,6 @@
 import asyncio
+from collections.abc import Iterator
+from dataclasses import dataclass
 
 import pytest
 
@@ -28,7 +30,18 @@ def test_parse_calls_rejects(text):
         bfcl.parse_calls(text)
 
 
-def test_solve_with_gold_replay_is_graded_correct(monkeypatch):
+@dataclass
+class ReplayLLM:
+    """Replies with the given texts, in order."""
+
+    model: ModelConfig
+    replies: Iterator[str]
+
+    async def chat(self, messages, seed, max_tokens=None):
+        return Response(next(self.replies), 10, 5, 0, "stop", 0.1)
+
+
+def test_solve_with_gold_replay_is_graded_correct():
     """A fake model that answers each turn with the gold calls, then stops, must pass BFCL's checker.
     Covers every category, including miss_func (functions added mid-conversation)."""
     tasks = bfcl.load()
@@ -41,12 +54,9 @@ def test_solve_with_gold_replay_is_graded_correct(monkeypatch):
             if turn:
                 replies.append("[" + ", ".join(turn) + "]")
             replies.append("Done.")  # text without calls ends the turn
-        replies = iter(replies)
 
-        async def fake_chat(client, model, messages, seed):
-            return Response(next(replies), 10, 5, 0, "stop", 0.1)
-
-        monkeypatch.setattr(bfcl, "chat", fake_chat)
-        model = ModelConfig(name="fake", model_id="fake")
-        trace, responses = asyncio.run(bfcl.solve(None, model, task, memories=[], seed=0))
+        llm = ReplayLLM(ModelConfig(name="fake", model_id="fake"), iter(replies))
+        trace, responses, text = asyncio.run(bfcl.solve(llm, task, memories=[], seed=0))
         assert bfcl.grade(task, trace).correct, task.id
+        # The judge and extractor see every reply, but not the system prompt with the function list.
+        assert text.startswith("user: ") and all(reply in text for reply in replies), task.id

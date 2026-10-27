@@ -1,5 +1,5 @@
 #!/bin/bash
-# One-time setup (rerun after changing dependencies): install uv, build the venv, download the students.
+# One-time setup (rerun after changing dependencies): install uv, build the venv, download the models.
 #
 # Usage (from the repo root): source infra/env.sh && sbatch infra/slurm/setup.sbatch [model_config ...]
 #SBATCH -J handoff_setup
@@ -17,12 +17,12 @@ fi
 
 uv sync --extra serve
 
-# Download each model at the revision pinned in its config (default: both students).
-for MODEL in ${@:-student_gemma student_qwen}; do
+# Download each model at the revision pinned in its config (default: both students), and the ReasoningBank embedder.
+for MODEL in ${@:-student_gemma student_qwen} embedder_qwen; do
   ID=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').model_id)")
   REV=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').revision)")
   uv run hf download "$ID" --revision "$REV"
 done
 
 # Check that the GPU stack imports.
-uv run python -c "import torch, vllm; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'vllm', vllm.__version__)"
+uv run python -c "import torch, vllm, sentence_transformers; print('torch', torch.__version__, 'cuda', torch.version.cuda, 'vllm', vllm.__version__)"

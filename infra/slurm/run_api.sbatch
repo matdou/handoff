@@ -4,7 +4,7 @@
 # Usage (from the repo root, after `source infra/env.sh` and `export GEMINI_API_KEY=...`;
 # sbatch passes your environment, including the key, to the job):
 #   sbatch infra/slurm/run_api.sbatch uv run --no-sync python -m handoff.run \
-#     --condition no_memory_teacher --model teacher_flash_38 --benchmark math500
+#     --condition no_memory_teacher --teacher teacher_flash_38 --benchmark math500
 #SBATCH -J handoff_api
 #SBATCH -c 2
 #SBATCH --mem=8G

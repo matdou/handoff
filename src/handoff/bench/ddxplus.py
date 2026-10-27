@@ -3,6 +3,8 @@ from datasets import load_dataset
 from handoff.config import BenchmarkConfig, load as load_config
 from handoff.bench.base import GradeResult, Task, with_memories
 
+DOMAIN = "medical diagnosis"
+
 
 def load() -> list[Task]:
     cfg = load_config(BenchmarkConfig, "benchmarks", "ddxplus")
@@ -14,12 +16,16 @@ def load() -> list[Task]:
     ]
 
 
-def format_prompt(task: Task, memories: list[str]) -> list[dict]:
+def task_text(task: Task) -> str:
+    """The task as the ReasoningBank judge and extractor see it."""
     options = "\n".join(task.meta["labels"])
+    return f"{task.prompt}\n\nPossible diagnoses:\n{options}"
+
+
+def format_prompt(task: Task, memories: list[str]) -> list[dict]:
     content = (
         "Act as a medical doctor and diagnose the patient.\n\n"
-        f"{task.prompt}\n\n"
-        f"Possible diagnoses:\n{options}\n\n"
+        f"{task_text(task)}\n\n"
         "Answer with exactly one diagnosis from the list, copied as written, and nothing else."
     )
     return [{"role": "user", "content": with_memories(content, memories)}]

@@ -49,12 +49,12 @@ On the laptop (no GPU or cluster needed):
 ```bash
 uv sync
 export HANDOFF_RESULTS="$PWD/results"
-uv run python -m handoff.run --condition no_memory_teacher --model teacher_flash_38 --benchmark math500 --limit 1
+uv run python -m handoff.run --condition no_memory_teacher --teacher teacher_flash_38 --benchmark math500 --limit 1
 ```
-Swap `--model teacher_flash_36` or `--benchmark ddxplus` as needed. Drop `--limit` for the full stream. Results land in `results/<run>/items.jsonl`.
+Swap `--teacher teacher_flash_36` or `--benchmark ddxplus` as needed. Drop `--limit` for the full stream. Results land in `results/<run>/items.jsonl`.
 
 On the cluster, don't copy `.env` there. Export the key in your cluster shell just before submitting (sbatch passes it to the job, nothing is written to disk):
 ```bash
 source infra/env.sh && export GEMINI_API_KEY=...
-sbatch infra/slurm/run_api.sbatch uv run --no-sync python -m handoff.run --condition no_memory_teacher --model teacher_flash_38 --benchmark math500
+sbatch infra/slurm/run_api.sbatch uv run --no-sync python -m handoff.run --condition no_memory_teacher --teacher teacher_flash_38 --benchmark math500
 ```

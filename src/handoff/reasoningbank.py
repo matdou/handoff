@@ -145,8 +145,7 @@ def clip(text: str, chars: int) -> str:
 
 def split_items(text: str) -> list[str]:
     """The memory items as written, each from its '# Memory Item' header to the next, without the reasoning before the
-    first one. If the extractor ignored the format, its whole output is one item, so nothing it learned is lost."""
+    first one. If the extractor ignored the format, its whole output becomes one item instead of being dropped."""
     text = re.sub(r"```[\w-]*", "", text).strip()
-    items = [item.strip() for item in re.split(r"(?im)^(?=[#*\t ]*memory item\b)", text)[1:]]
-    items = [item for item in items if item] or ([text] if text else [])
-    return [item[:MAX_ITEM_CHARS] for item in items[:MAX_ITEMS]]
+    items = re.split(r"(?im)^(?=[#*\t ]*memory item\b)", text)[1:] or ([text] if text else [])
+    return [item.strip()[:MAX_ITEM_CHARS] for item in items[:MAX_ITEMS]]

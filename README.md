@@ -42,7 +42,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 ```
 - `half_stream_student` learns on the first half of the stream only (`handoff_at: 0.5`), then answers the second half with the frozen memory.
 - Every run ends by printing accuracy on all tasks, the first half and the second half of the stream.
-- `--student student_gemma_think` runs every role with thinking on. It's much slower: a full DDXPlus stream needs about 2 h once vLLM is up, so use `-t 3:30:00` (run times are in [docs/WEEK2.md](docs/WEEK2.md)).
+- `--student student_gemma_think` runs every role with thinking on. It's much slower: with `full_stream_student`, a DDXPlus stream needs about 2 h once vLLM is up, so use `-t 3:30:00`, and a BFCL stream about 4 h, so use `-t 5:30:00`. Run times for `half_stream_student` on all four benchmarks are in [docs/STUDENT_REASONING_BANK_BASELINE.md](docs/STUDENT_REASONING_BANK_BASELINE.md).
 - Try it first with `--limit 32` (and `-t 1:30:00`: vLLM alone can take 30–40+ min to start on a node with cold caches or when many jobs start at once). A limited run writes to its own `..._limit32` directory.
 - Settings are in `configs/memory/reasoningbank.yaml`. Tasks run in batches of `batch_size`, and a batch only sees memories from earlier batches (`batch_size: 1` is ReasoningBank's strictly sequential loop).
 - Each row adds `memory_from` (the stream positions whose items were in the prompt), `judge` (the verdict and raw output) and `extractor` (the memory items the task added). The memory bank is the `extractor.items` of all rows.
@@ -78,5 +78,6 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - [docs/WEEK1.md](docs/WEEK1.md): no-memory baselines.
 - [docs/TEACHER_BASELINES.md](docs/TEACHER_BASELINES.md): Gemini 3.6 Flash vs 3.8 Flash, no memory, 10 problems.
 - [docs/WEEK2.md](docs/WEEK2.md): ReasoningBank on the student vs no memory (MATH-500, DDXPlus).
+- [docs/STUDENT_REASONING_BANK_BASELINE.md](docs/STUDENT_REASONING_BANK_BASELINE.md): ReasoningBank on Gemma vs no memory on all four benchmarks (reruns WEEK2 at commit `064f3b2` and adds BFCL and Spider).
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

@@ -12,7 +12,6 @@ import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
 
 import numpy as np
 from dotenv import load_dotenv
@@ -111,13 +110,7 @@ def make_llm(model: ModelConfig) -> LLM:
     return LLM(model, make_client(model))
 
 
-class Embedder(Protocol):
-    def embed(self, texts: list[str], instruction: str | None = None) -> np.ndarray:
-        """One unit-length row per text. `instruction` marks the texts as search queries for that purpose."""
-        ...
-
-
-class LocalEmbedder:
+class Embedder:
     """An embedding model run in this process with sentence-transformers (on the job's GPU, next to vLLM)."""
 
     def __init__(self, model: ModelConfig):
@@ -126,9 +119,6 @@ class LocalEmbedder:
         self.encoder = SentenceTransformer(model.model_id, revision=model.revision, model_kwargs={"dtype": "auto"})
 
     def embed(self, texts: list[str], instruction: str | None = None) -> np.ndarray:
+        """One unit-length row per text. `instruction` marks the texts as search queries for that purpose."""
         prompt = f"Instruct: {instruction}\nQuery:" if instruction else None  # Qwen3-Embedding's query format
         return self.encoder.encode(texts, prompt=prompt, normalize_embeddings=True)
-
-
-def make_embedder(model: ModelConfig) -> Embedder:
-    return LocalEmbedder(model)

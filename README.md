@@ -64,7 +64,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 
 ## Code map
 
-- `src/handoff/llm.py`: model clients. `make_llm` turns a model config into a client for its backend; `make_embedder` loads the retrieval embedder.
+- `src/handoff/llm.py`: model clients. `make_llm` turns a model config into a client for its backend; `Embedder` loads the retrieval embedder.
 - `src/handoff/reasoningbank.py`: the actor, judge and extractor, with ReasoningBank's prompts.
 - `src/handoff/memory.py`: the memory bank and its retrieval.
 - `src/handoff/run.py`: runs a condition over a benchmark stream.

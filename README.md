@@ -54,10 +54,10 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - `configs/models/`: one file per model. `backend: vllm` (the default) is served in the job by `serve_and_run.sbatch`; `backend: gemini` calls the Gemini API with `$GEMINI_API_KEY` (see [docs/GEMINI.md](docs/GEMINI.md)). A new model is a new file.
 - `configs/conditions/`: which role (`student` or `teacher`) acts, judges and extracts in each phase. Phase 2 starts at `handoff_at`, a fraction of the stream (0.5 in every two-phase condition, so phase 2 is the second half that every run reports). `--student` and `--teacher` pick each role's model, so any ReasoningBank component (actor, judge, extractor) can run on any model, served by vLLM or behind an API; a run uses at most these two. The retrieval embedder is set in `configs/memory/reasoningbank.yaml` and runs inside the run process with sentence-transformers, which only the cluster setup installs: run memory conditions there (with `run_api.sbatch` if every role is an API model).
 - `teacher_proxy` is a free stand-in teacher (Gemma 4 31B, 4-bit, 23 GB) served by vLLM, until the Gemini key is set up. Download it with `sbatch infra/slurm/setup.sbatch teacher_proxy`.
-- A run whose roles use two vLLM models needs a server for each: list them comma-separated and ask for one GPU per model. E.g. the student answers and the stand-in teacher judges and extracts:
+- A run whose roles use two vLLM models needs a server for each: list them comma-separated and ask for one GPU per model. E.g. the student answers and the stand-in teacher judges and extracts, here on the first 32 tasks (a full stream takes much longer: the 31B teacher judges and extracts the whole first half):
   ```bash
   sbatch -t 2:00:00 --gres=gpu:A6000:2 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch student_gemma,teacher_proxy \
-    uv run --no-sync python -m handoff.run --condition q3b_reverse_shadow --student student_gemma --teacher teacher_proxy --benchmark ddxplus
+    uv run --no-sync python -m handoff.run --condition q3b_reverse_shadow --student student_gemma --teacher teacher_proxy --benchmark ddxplus --limit 32
   ```
   Configs of the same weights (e.g. `student_gemma` and `student_gemma_think`) share one server, so `--teacher student_gemma` dry-runs a handoff condition on one GPU.
 - Phases with two actors (`q3a_shadow`) aren't supported yet.

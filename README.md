@@ -78,7 +78,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - [docs/WEEK1.md](docs/WEEK1.md): no-memory baselines.
 - [docs/TEACHER_BASELINES.md](docs/TEACHER_BASELINES.md): Gemini 3.6 Flash vs 3.8 Flash, no memory, 10 problems.
 - [docs/WEEK2.md](docs/WEEK2.md): ReasoningBank on the student vs no memory (MATH-500, DDXPlus).
-- [docs/STUDENT_REASONING_BANK_BASELINE.md](docs/STUDENT_REASONING_BANK_BASELINE.md): ReasoningBank on Gemma vs no memory on all four benchmarks (reruns WEEK2 at commit `064f3b2` and adds BFCL and Spider).
+- [docs/STUDENT_REASONING_BANK_BASELINE.md](docs/STUDENT_REASONING_BANK_BASELINE.md): ReasoningBank on Gemma vs no memory on all four benchmarks (reruns WEEK2 and adds BFCL and Spider).
 - [docs/STUDENT_BASELINE.md](docs/STUDENT_BASELINE.md): Gemma without memory on all four benchmarks, with first- and second-half accuracy.
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

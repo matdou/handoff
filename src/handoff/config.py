@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, StrictInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
@@ -71,12 +71,10 @@ class PhaseConfig(Strict):
 class ConditionConfig(Strict):
     name: str
     benchmark: str
-    # Stream position where phase 2 starts, or a fraction of the stream (strict, so 1.0 or true can't pass as position 1).
-    handoff_at: Annotated[StrictInt, Field(gt=0)] | Fraction | None = None
+    handoff_at: Fraction | None = None  # where phase 2 starts, as a fraction of the stream (0.5: the second half)
     phase1: PhaseConfig
     phase2: PhaseConfig | None = None
     memory: bool = False
-    max_cost_usd: float
 
     @model_validator(mode="after")
     def _check(self):

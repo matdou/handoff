@@ -7,15 +7,17 @@ from handoff import analysis
 
 
 def write_run(root, condition, seed, correct, handoff_at=None, teacher=None, suffix=""):
+    """handoff_at: the stream position where phase 2 starts."""
     d = root / f"{condition}_{teacher}_s{seed}{suffix}"
     d.mkdir()
     models = {"student": {"name": "student_gemma"}} | ({"teacher": {"name": teacher}} if teacher else {})
     (d / "run.json").write_text(json.dumps({
-        "benchmark": "ddxplus", "seed": seed, "models": models,
-        "condition": {"name": condition, "handoff_at": handoff_at},
+        "benchmark": "ddxplus", "seed": seed, "models": models, "condition": {"name": condition},
     }))
+    phase = lambda i: 2 if handoff_at is not None and i >= handoff_at else 1
     (d / "items.jsonl").write_text("".join(
-        json.dumps({"idx": i, "correct": c, "tokens": {"in": 10, "out": 5}}) + "\n" for i, c in enumerate(correct)))
+        json.dumps({"idx": i, "phase": phase(i), "correct": c, "tokens": {"in": 10, "out": 5}}) + "\n"
+        for i, c in enumerate(correct)))
 
 
 def test_summary_and_plots(tmp_path, monkeypatch):
@@ -25,8 +27,8 @@ def test_summary_and_plots(tmp_path, monkeypatch):
         write_run(results, "no_memory_student", seed, [i % 2 == 0 for i in range(100)])  # 50%
         # q1: 0% before the handoff at 40, 100% after
         write_run(results, "q1_frozen", seed, [i >= 40 for i in range(100)], handoff_at=40)
-        # half_stream: handoff at half the stream (0.5), here 0% before and 100% after
-        write_run(results, "half_stream_student", seed, [i >= 50 for i in range(100)], handoff_at=0.5)
+        # half_stream: handoff at half the stream, here 0% before and 100% after
+        write_run(results, "half_stream_student", seed, [i >= 50 for i in range(100)], handoff_at=50)
         # the same condition with two teachers: two rows, not six seeds
         write_run(results, "q3b_reverse_shadow", seed, [True] * 100, teacher="teacher_a")
         write_run(results, "q3b_reverse_shadow", seed, [False] * 100, teacher="teacher_b")
@@ -55,8 +57,14 @@ def test_runs_from_before_reasoningbank_still_load(tmp_path):
         "benchmark": "math500", "seed": 0, "model": {"name": "teacher_flash_38"},
         "condition": {"name": "no_memory_teacher", "handoff_at": None},
     }))
-    (d / "items.jsonl").write_text(json.dumps({"idx": 0, "correct": True, "tokens": {"in": 10, "out": 5}}) + "\n")
+    (d / "items.jsonl").write_text(json.dumps({"idx": 0, "phase": 1, "correct": True, "tokens": {"in": 10, "out": 5}}) + "\n")
     assert analysis.load_runs(tmp_path)[0]["model"] == "teacher_flash_38"
+
+
+def test_unfinished_run_splits_where_phase_2_started(tmp_path):
+    """half_stream_student stopped after 70 of 100 tasks: before/after split at task 50, not at half of 70."""
+    write_run(tmp_path, "half_stream_student", 0, [i >= 50 for i in range(70)], handoff_at=50)
+    assert "| 70 | 28.6 | 0.0 | 100.0 |" in analysis.summary_table(analysis.group(analysis.load_runs(tmp_path)))
 
 
 def test_tokens_count_the_judge_and_extractor_too():

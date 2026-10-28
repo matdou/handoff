@@ -31,7 +31,7 @@ AI Studio (aistudio.google.com) is turned off for Columbia accounts ("you do not
 
 ## 4. Budget alerts
 
-The code doesn't enforce `max_cost_usd` yet, so set alerts. **Billing → Budgets & alerts → Create budget:**
+The code has no spending cap, so set alerts. **Billing → Budgets & alerts → Create budget:**
 - **Projects:** `handoff`. 
 - **Time range:** Monthly.
 - **Amount:** e.g. $50, with thresholds at 20/40/60/80/100% (**Actual**), so you get an email for every $10.

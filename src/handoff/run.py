@@ -55,10 +55,10 @@ def read_rows(path: Path) -> list[dict]:
 
 
 def resolve_handoff(condition: ConditionConfig, n_tasks: int) -> ConditionConfig:
-    """Turn a fractional handoff_at into a stream position: 0.5 of a 500-task stream is 250."""
-    if isinstance(condition.handoff_at, float):
-        return condition.model_copy(update={"handoff_at": int(condition.handoff_at * n_tasks)})
-    return condition
+    """Turn handoff_at, a fraction of the stream, into a stream position: 0.5 of a 500-task stream is 250."""
+    if condition.handoff_at is None:
+        return condition
+    return condition.model_copy(update={"handoff_at": int(condition.handoff_at * n_tasks)})
 
 
 def accuracy(rows: list[dict]) -> str:

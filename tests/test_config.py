@@ -11,15 +11,15 @@ def test_configs_validate(path):
     assert load(KINDS[path.parent.name], path.parent.name, path.stem).name == path.stem
 
 
-BASE = {"name": "x", "benchmark": "math500", "max_cost_usd": 1}
+BASE = {"name": "x", "benchmark": "math500"}
 
 
 @pytest.mark.parametrize("bad", [
     {"phase1": {"actors": [], "learn": False}},
     {"phase1": {"actors": ["student"], "learn": True}, "memory": True},
     {"phase1": {"actors": ["student"], "judge": "student", "extractor": "student", "learn": True}},
-    {"phase1": {"actors": ["student"], "learn": False}, "handoff_at": 100},
-    {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": 1.5},
+    {"phase1": {"actors": ["student"], "learn": False}, "handoff_at": 0.5},
+    {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": 100},
     {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": 0},
     {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": 1.0},
     {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": True},

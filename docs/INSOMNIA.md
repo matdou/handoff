@@ -6,7 +6,7 @@
 - Use `-A edu -p short --qos=free`. Max 12h, no GPU cap (4 GPUs tested). `edu1` has no GPUs.
 - GPU names are case-sensitive: `--gres=gpu:A6000:1`, not `a6000`. List them with `sinfo -p short -o "%G %N"`, and see free GPUs with `scontrol show node <node> | grep TRES`. A6000 has the shortest waits. Avoid H100: busy, and its driver supports only CUDA ≤12.4.
 - Home `/insomnia001/home/<uni>` is capped at ~50GB and you only find out on `Disk quota exceeded`. `quota` and `df` don't show it. Clear the `uv`/`pip` caches first.
-- SLLM (COMS E6998-008) class folder: `/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`. It's outside the home quota, so put models and data there. The volume is shared across courses and nearly full.
+- SLLM (COMS E6998-008) class folder: `/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`. It's outside the home quota, so put models and data there. The volume is shared across courses and nearly full; when it fills up, jobs fail with "Disk quota exceeded" when vLLM writes its log or compile cache. Then submit with `HANDOFF_RESULTS=~/results VLLM_CACHE_ROOT=~/vllm_cache HF_HUB_OFFLINE=1 sbatch ...` so the job writes to your home instead.
 - ssh to compute nodes is blocked. Inspect a job with `srun --jobid=<id> --overlap nvidia-smi`.
 - Driver versions vary by node, so check `nvidia-smi` in the job. `ins091` kills free jobs and `ins082` gave "CUDA unknown error" (Oct 2026): `--exclude` them. Your jobs can share a node, so derive ports from `$SLURM_JOB_ID`.
 - Compute nodes reach the internet (HF, PyPI, Gemini API all OK), so the teacher can be called from inside jobs.

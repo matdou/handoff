@@ -7,7 +7,7 @@ benchmark and student:
   <benchmark>_<model>_stream.png   rolling accuracy over the stream, one line per condition,
                                    mean ± std band across seeds, dashed line at the handoff point
   <benchmark>_<model>_tokens.png   cumulative tokens (in + out) over the stream
-  <benchmark>_<model>_accuracy.png accuracy after the handoff (or overall) per condition
+  <benchmark>_<model>_accuracy.png accuracy after the handoff per condition, all on the same tasks
 """
 
 import argparse

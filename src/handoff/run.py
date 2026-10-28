@@ -25,7 +25,7 @@ from handoff import reasoningbank
 from handoff.bench import BENCHMARKS
 from handoff.bench.streams import load_stream
 from handoff.config import ConditionConfig, MemoryConfig, ModelConfig, PhaseConfig, load
-from handoff.llm import make_embedder, make_llm, token_counts
+from handoff.llm import Embedder, make_llm, token_counts
 from handoff.memory import MemoryBank
 
 
@@ -124,8 +124,6 @@ async def main():
     run_json = out_dir / "run.json"
     if rows and run_json.exists():
         previous = json.loads(run_json.read_text())
-        if "models" in previous:  # fill in model fields added since (e.g. backend), so their defaults aren't a change
-            previous["models"] = {role: ModelConfig.model_validate(m).model_dump() for role, m in previous["models"].items()}
         changed = [key for key, value in setup.items() if key in previous and previous[key] != value]
         if changed:
             raise SystemExit(f"{out_dir} has rows made with a different {', '.join(changed)}. Delete it to start over.")
@@ -139,7 +137,7 @@ async def main():
     condition = resolve_handoff(condition, len(stream))
     bank = None
     if memory:
-        embedder = make_embedder(load(ModelConfig, "models", memory.embedder))
+        embedder = Embedder(load(ModelConfig, "models", memory.embedder))
         bank = MemoryBank(embedder, [tasks[task_id].prompt for task_id in stream], bench.DOMAIN, memory.top_k)
         for row in rows:
             if row.get("extractor"):

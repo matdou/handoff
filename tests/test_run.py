@@ -45,7 +45,7 @@ class FakeEmbedder:
 def use_fakes(monkeypatch) -> FakeLLM:
     llm = FakeLLM(None, {t.prompt: t.gold for t in run.BENCHMARKS["ddxplus"].load()}, [])
     monkeypatch.setattr(run, "make_llm", lambda model: replace(llm, model=model))
-    monkeypatch.setattr(run, "make_embedder", lambda model: FakeEmbedder())
+    monkeypatch.setattr(run, "Embedder", lambda model: FakeEmbedder())
     return llm
 
 
@@ -140,22 +140,6 @@ def test_resume_refuses_rows_from_other_settings(tmp_path, monkeypatch):
     (out_dir / "run.json").write_text(json.dumps({"seed": 1}))
     with pytest.raises(SystemExit, match="different seed"):
         asyncio.run(run.main())
-
-
-def test_resume_accepts_run_json_from_before_a_model_field_existed(tmp_path, monkeypatch):
-    """run.json files written by the reasoningbank-baseline branch have no `backend`: that is not a model change."""
-    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
-    monkeypatch.setattr(sys, "argv", ["run", "--condition", "no_memory_student", "--student", "student_gemma",
-                                      "--benchmark", "ddxplus", "--limit", "2"])
-    use_fakes(monkeypatch)
-    out_dir = tmp_path / "no_memory_student_student_gemma_ddxplus_seed0_limit2"
-    out_dir.mkdir()
-    (out_dir / "items.jsonl").write_text(json.dumps({"idx": 0, "correct": True}) + "\n")
-    model = load(ModelConfig, "models", "student_gemma").model_dump()
-    del model["backend"]
-    (out_dir / "run.json").write_text(json.dumps({"models": {"student": model}}))
-    asyncio.run(run.main())
-    assert sorted(r["idx"] for r in run.read_rows(out_dir / "items.jsonl")) == [0, 1]
 
 
 @pytest.mark.parametrize("argv, reason", [

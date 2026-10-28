@@ -19,6 +19,7 @@ from bfcl_eval.constants.default_prompts import (
     _DEFAULT_SYSTEM_PROMPT,
 )
 from bfcl_eval.constants.executable_backend_config import MULTI_TURN_FUNC_DOC_FILE_MAPPING
+from bfcl_eval.eval_checker.multi_turn_eval.func_source_code.posting_api import TwitterAPI
 from bfcl_eval.eval_checker.multi_turn_eval.multi_turn_checker import multi_turn_checker
 from bfcl_eval.eval_checker.multi_turn_eval.multi_turn_utils import execute_multi_turn_func_call
 
@@ -32,6 +33,19 @@ DOMAIN = "function calling"
 # BFCL caches each simulated API instance under (name, task id). A fresh name per solve/grade call
 # keeps two attempts at the same task (e.g. MaTTS samples) from sharing state.
 _fresh = itertools.count()
+
+# bfcl_eval's post_tweet defaults `tags` and `mentions` to lists shared by every call, and mention() extends a tweet's
+# mentions in place, so they leaked into every later tweet posted without mentions, in any task (gold runs included).
+# Each call now gets new default lists; everything else, error messages included, stays as in BFCL.
+_post_tweet = TwitterAPI.post_tweet
+
+
+def _post_tweet_with_new_defaults(self, *args, **kwargs):
+    _post_tweet.__defaults__ = ([], [])
+    return _post_tweet(self, *args, **kwargs)
+
+
+TwitterAPI.post_tweet = _post_tweet_with_new_defaults
 
 
 def read_jsonl(path) -> list[dict]:
@@ -69,17 +83,19 @@ def function_docs(entry: dict) -> tuple[list[dict], dict[str, list[dict]]]:
 
 def parse_calls(text: str) -> list[str]:
     """Turn "[f(a=1), g('x')]" into ["f(a=1)", "g('x')"]. Calls are rebuilt from literal values only,
-    so nothing the model wrote is executed as code. Raises on anything that isn't a list of calls."""
+    so nothing the model wrote is executed as code; as in BFCL's own decoder, a bare name such as `true` or `AAPL` is
+    read as a string. Raises on anything that isn't a list of calls."""
     text = text.strip("`\n ")
     tree = ast.parse(f"[{text.strip('[]')}]", mode="eval")
     if not isinstance(tree.body, ast.List):  # e.g. "[f()][g()]" parses as indexing, not a list
         raise ValueError(f"not a list of calls: {text[:80]}")
+    value = lambda arg: arg.id if isinstance(arg, ast.Name) else ast.literal_eval(arg)
     calls = []
     for node in tree.body.elts:
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
             raise ValueError(f"not a function call: {ast.unparse(node)}")
-        args = [repr(ast.literal_eval(a)) for a in node.args]
-        kwargs = [f"{k.arg}={ast.literal_eval(k.value)!r}" for k in node.keywords]
+        args = [repr(value(a)) for a in node.args]
+        kwargs = [f"{k.arg}={value(k.value)!r}" for k in node.keywords]
         calls.append(f"{node.func.id}({', '.join(args + kwargs)})")
     return calls
 

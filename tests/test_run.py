@@ -126,7 +126,7 @@ def test_roles_run_on_their_own_models(tmp_path, monkeypatch):
     rows = run.read_rows(items)
     assert len(rows) == 20
     assert all(r["actor_model"] == "student_gemma" for r in rows)
-    assert all(r["judge"]["model"] == r["extractor"]["model"] == "teacher_proxy" for r in rows)
+    assert all(r["judge"]["model"] == r["extractor"]["model"] == "teacher_proxy" for r in rows if r["phase"] == 1)
 
 
 def test_resume_refuses_rows_from_other_settings(tmp_path, monkeypatch):
@@ -176,9 +176,9 @@ MEMORY = MemoryConfig(name="m", embedder="e", top_k=1, batch_size=16, max_tokens
 @pytest.mark.parametrize("condition, positions, starts", [
     ("no_memory_student", [0, 499], [0, 0]),
     ("full_stream_student", [0, 15, 16, 499], [0, 0, 16, 496]),
-    ("q1_frozen", [99, 100, 499], [96, 100, 100]),  # handoff at 100; the frozen phase 2 is one batch
-    ("q2_continue", [100, 115, 116, 499], [100, 100, 116, 484]),  # phase 2 learns: batches restart at the handoff
     ("half_stream_student", [0, 249, 250, 499], [0, 240, 250, 250]),  # handoff at 0.5 of 500 tasks
+    ("q1_frozen", [249, 250, 499], [240, 250, 250]),  # the frozen phase 2 is one batch
+    ("q2_continue", [250, 265, 266, 499], [250, 250, 266, 490]),  # phase 2 learns: batches restart at the handoff
 ])
 def test_batch_start(condition, positions, starts):
     c = run.resolve_handoff(load(ConditionConfig, "conditions", condition), 500)

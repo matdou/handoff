@@ -1,7 +1,6 @@
 name: q3a_shadow
 benchmark: math500
-handoff_at: 100
+handoff_at: 0.5
 phase1: {actors: [teacher, student], judge: teacher, extractor: student, learn: true}
 phase2: {actors: [student], learn: false}
 memory: true
-max_cost_usd: 50

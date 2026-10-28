@@ -4,6 +4,7 @@ Graded by execution accuracy: the predicted and gold queries are run on the data
 return the same rows (in the same order only when the gold query has ORDER BY).
 """
 
+import os
 import re
 import sqlite3
 from functools import cache
@@ -40,7 +41,7 @@ def db_path(db_id: str) -> str:
         script = Path(get("schema.sql"))
         path = script.parent / f"{db_id}.sqlite"
         if not path.exists():
-            tmp = path.with_suffix(".tmp")
+            tmp = path.with_suffix(f".{os.getpid()}.tmp")  # one per process, so concurrent jobs don't share it
             tmp.unlink(missing_ok=True)
             with sqlite3.connect(tmp) as con:
                 con.executescript(script.read_text(errors="replace"))

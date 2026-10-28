@@ -118,7 +118,8 @@ async def main():
         "benchmark": benchmark_name,
         "seed": args.seed,
     }
-    git = ["git", "describe", "--always", "--dirty", "--abbrev=40"]  # "-dirty": uncommitted changes in the checkout
+    # The commit of the code that runs (the venv's checkout, maybe not the current directory); "-dirty": uncommitted changes.
+    git = ["git", "-C", str(Path(__file__).parent), "describe", "--always", "--dirty", "--abbrev=40"]
     commit = subprocess.run(git, capture_output=True, text=True).stdout.strip()
     run_json = out_dir / "run.json"
     if rows and run_json.exists():

@@ -23,10 +23,11 @@ import numpy as np
 
 from handoff.run import read_rows
 
-# Color follows the condition, in a fixed order (validated categorical palette, light surface).
+# Color follows the condition, in a fixed order (validated categorical palette, light surface). half_stream_student
+# reuses full_stream_teacher's color: runs without a student are plotted in their teacher's own panel.
 CONDITIONS = ["no_memory_teacher", "no_memory_student", "full_stream_teacher", "full_stream_student",
-              "q1_frozen", "q2_continue", "q3a_shadow", "q3b_reverse_shadow"]
-COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"]
+              "half_stream_student", "q1_frozen", "q2_continue", "q3a_shadow", "q3b_reverse_shadow"]
+COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#1baf7a", "#e87ba4", "#008300", "#4a3aa7", "#e34948"]
 COLOR = dict(zip(CONDITIONS, COLORS))
 INK, MUTED, GRID = "#2b2b2a", "#6b6a64", "#e4e3dc"
 
@@ -43,12 +44,9 @@ def load_runs(results_dir: Path) -> list[dict]:
             condition = meta["condition"]["name"]
             if "student" in models and "teacher" in models:  # with another teacher, it's another condition
                 condition += f" ({models['teacher']['name']})"
-            handoff_at = meta["condition"]["handoff_at"]
-            if isinstance(handoff_at, float):  # a fraction of the stream (of a finished run), e.g. half_stream_student's 0.5
-                handoff_at = int(handoff_at * len(rows))
             run = {
-                "benchmark": meta["benchmark"], "model": model["name"], "seed": meta["seed"],
-                "condition": condition, "handoff_at": handoff_at,
+                "benchmark": meta["benchmark"], "model": model["name"], "seed": meta["seed"], "condition": condition,
+                "handoff_at": next((i for i, r in enumerate(rows) if r["phase"] == 2), None),  # None: no phase 2 (yet)
                 "correct": np.array([r["correct"] for r in rows], dtype=float),
                 "tokens": np.array([total_tokens(r) for r in rows], dtype=float),
             }
@@ -125,10 +123,10 @@ def legend_above(ax, n):
     ax.set_title(ax.get_title(loc="left"), loc="left", fontsize=11, color=INK, pad=22)
 
 
-def label_line_ends(ax, x, ys: dict):
+def label_line_ends(ax, ys: dict):
     """Direct labels at the right end of each line (identity is never color alone)."""
     for cond, y in ys.items():
-        ax.annotate(cond, (x[-1], y[-1]), xytext=(6, 0), textcoords="offset points",
+        ax.annotate(cond, (len(y) - 1, y[-1]), xytext=(6, 0), textcoords="offset points",
                     va="center", fontsize=8, color=INK)
 
 
@@ -150,7 +148,7 @@ def plot_stream(cells: dict, window: int, title: str, path: Path):
         ax.axvline(handoff, color=MUTED, linestyle="--", linewidth=1)
         ax.annotate("handoff", (handoff, 1), xycoords=("data", "axes fraction"), xytext=(4, -10),
                     textcoords="offset points", fontsize=8, color=MUTED)
-    label_line_ends(ax, x, ends)
+    label_line_ends(ax, ends)
     style(ax, "stream position", f"rolling accuracy % (window {window})")
     ax.set_ylim(0, 100)
     ax.set_title(title, loc="left", fontsize=11, color=INK)
@@ -169,7 +167,7 @@ def plot_tokens(cells: dict, title: str, path: Path):
         x = np.arange(len(y))
         ax.plot(x, y, color=color(cond), linewidth=2, label=cond)
         ends[cond] = y
-    label_line_ends(ax, x, ends)
+    label_line_ends(ax, ends)
     style(ax, "stream position", "cumulative tokens (millions, in + out)")
     ax.set_title(title, loc="left", fontsize=11, color=INK)
     if len(cells) > 1:
@@ -180,9 +178,11 @@ def plot_tokens(cells: dict, title: str, path: Path):
 
 
 def plot_accuracy(cells: dict, title: str, path: Path):
-    """Accuracy after the handoff (whole stream for single-phase conditions), mean ± std over seeds."""
+    """Accuracy after the handoff, mean ± std over seeds. Single-phase conditions are scored on the same tasks, after
+    the panel's handoff (the whole stream if no condition has one)."""
     conds = list(cells)
-    vals = [[r["correct"][r["handoff_at"] or 0:].mean() * 100 for r in cells[c]] for c in conds]
+    handoff = next((s[0]["handoff_at"] for s in cells.values() if s[0]["handoff_at"]), 0)
+    vals = [[r["correct"][r["handoff_at"] or handoff:].mean() * 100 for r in cells[c]] for c in conds]
     means = [np.mean(v) for v in vals]
     errs = [np.std(v, ddof=1) if len(v) > 1 else 0 for v in vals]
     fig, ax = plt.subplots(figsize=(max(4, 1.2 * len(conds) + 2), 4))

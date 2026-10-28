@@ -14,6 +14,7 @@ from handoff.llm import Response
     ("sort('final_report.pdf')", ["sort('final_report.pdf')"]),
     ("```\n[ls(a=True)]\n```", ["ls(a=True)"]),
     ("[]", []),
+    ("[ls(a=true), get_stock_info(symbol=AAPL)]", ["ls(a='true')", "get_stock_info(symbol='AAPL')"]),  # as BFCL reads them
 ])
 def test_parse_calls(text, calls):
     assert bfcl.parse_calls(text) == calls
@@ -28,6 +29,15 @@ def test_parse_calls(text, calls):
 def test_parse_calls_rejects(text):
     with pytest.raises((SyntaxError, ValueError)):
         bfcl.parse_calls(text)
+
+
+def test_tweets_get_their_own_default_mentions():
+    """bfcl_eval's post_tweet shares its default mentions list between calls; bfcl.py gives each call its own."""
+    first, second = bfcl.TwitterAPI(), bfcl.TwitterAPI()
+    for api in (first, second):
+        api._load_scenario({"authenticated": True})
+    first.mention(first.post_tweet("hello")["id"], ["@alice"])
+    assert second.post_tweet("hello")["mentions"] == []
 
 
 @dataclass

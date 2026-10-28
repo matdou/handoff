@@ -53,8 +53,8 @@ uv run python -m handoff.run --condition no_memory_teacher --teacher teacher_fla
 ```
 Swap `--teacher teacher_flash_36` or `--benchmark ddxplus` as needed. Drop `--limit` for the full stream. Results land in `results/<run>/items.jsonl`.
 
-On the cluster, don't copy `.env` there. Export the key in your cluster shell just before submitting (sbatch passes it to the job, nothing is written to disk):
+On the cluster, don't copy `.env` there. Set the key in your cluster shell just before submitting (sbatch passes it to the job). `read -s` keeps it off the screen and out of your shell history:
 ```bash
-source infra/env.sh && export GEMINI_API_KEY=...
+source infra/env.sh && read -rsp 'Gemini API key: ' GEMINI_API_KEY && export GEMINI_API_KEY
 sbatch infra/slurm/run_api.sbatch uv run --no-sync python -m handoff.run --condition no_memory_teacher --teacher teacher_flash_38 --benchmark math500
 ```

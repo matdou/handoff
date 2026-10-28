@@ -5,7 +5,7 @@ export UV_CACHE_DIR=$HANDOFF_ROOT/uv_cache
 export UV_PYTHON_INSTALL_DIR=$HANDOFF_ROOT/uv_python
 export UV_PROJECT_ENVIRONMENT=$HANDOFF_ROOT/venv
 export VLLM_CACHE_ROOT=$HANDOFF_ROOT/vllm_cache
-export HANDOFF_RESULTS=$HANDOFF_ROOT/results
+export HANDOFF_RESULTS=${HANDOFF_RESULTS:-$HANDOFF_ROOT/results}
 export PATH=$HANDOFF_ROOT/bin:$PATH
 
 # sbatch reads these as defaults for -A / -p / --qos.

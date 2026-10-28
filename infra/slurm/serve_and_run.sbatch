@@ -34,10 +34,11 @@ PIDS=() PORTS=() LOGS=()
 HANDOFF_VLLM_URLS=""
 for i in "${!MODELS[@]}"; do
   MODEL=${MODELS[$i]}
+  ID=$(cfg "$MODEL" model_id)
   PORTS+=($((20000 + SLURM_JOB_ID % 10000 * 4 + i)))  # from the job id, because two of our jobs can land on the same node
   LOGS+=("$HANDOFF_RESULTS/vllm/${SLURM_JOB_ID}_$MODEL.log")
   # Start the server in the background on its own GPU (stdbuf: write the log line by line).
-  CUDA_VISIBLE_DEVICES=${GPUS[$i]} stdbuf -oL -eL uv run --no-sync vllm serve "$(cfg "$MODEL" model_id)" \
+  CUDA_VISIBLE_DEVICES=${GPUS[$i]} stdbuf -oL -eL uv run --no-sync vllm serve "$ID" \
     --revision "$(cfg "$MODEL" revision)" \
     --port "${PORTS[$i]}" \
     --max-model-len "$(cfg "$MODEL" max_model_len)" \
@@ -46,7 +47,7 @@ for i in "${!MODELS[@]}"; do
     --enable-prefix-caching \
     > "${LOGS[$i]}" 2>&1 &
   PIDS+=($!)
-  HANDOFF_VLLM_URLS+="$(cfg "$MODEL" model_id)=http://localhost:${PORTS[$i]}/v1 "
+  HANDOFF_VLLM_URLS+="$ID=http://localhost:${PORTS[$i]}/v1 "
   echo "Waiting for vLLM ($MODEL on GPU ${GPUS[$i]}), log: ${LOGS[$i]}"
 done
 export HANDOFF_VLLM_URLS

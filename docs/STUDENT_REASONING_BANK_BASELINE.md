@@ -38,7 +38,9 @@ ReasoningBank helps most on DDXPlus with thinking off (+9.0 points on the frozen
 | Spider | off | 94.3% | 117 / 745 | 66 / 2,474 |
 | Spider | on | 96.6% | 59 / 735 | 50 / 2,484 |
 
-5 of the 15,630 verdicts, all on BFCL, gave no readable status; they count as failures, as in the run.
+- Wrong answers judged failure: of the answers the grader marked wrong (it checks the gold answer, which the judge never sees), how many the judge also called a failure, i.e. the mistakes it caught. On DDXPlus with thinking off, 980 answers were wrong and the judge caught 41; it called the other 939 a success, so their memory items describe them as what worked.
+- Right answers judged failure: of the answers the grader marked right, how many the judge wrongly called a failure.
+- 5 of the 15,630 verdicts, all on BFCL, gave no readable status; they count as failures, as in the run.
 
 ## Run time (minutes from a run's start to its last row, min–max over seeds; vLLM startup comes on top)
 

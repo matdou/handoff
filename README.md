@@ -14,9 +14,9 @@ Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia
 3. **Get the code onto the cluster** (in your home, which is fine for code):
    ```bash
    ssh insomnia
-   git clone https://github.com/macardle/handoff.git ~/handoff
+   git clone https://github.com/matdou/handoff.git ~/handoff
    ```
-   The repo is private: when git asks for a password, use a GitHub [personal access token](https://github.com/settings/tokens) (or add an SSH key from Insomnia to your GitHub account and clone with `git@github.com:macardle/handoff.git`).
+   The repo is private: when git asks for a password, use a GitHub [personal access token](https://github.com/settings/tokens) (or add an SSH key from Insomnia to your GitHub account and clone with `git@github.com:matdou/handoff.git`).
 4. **Setup** (~1h the first time): installs uv, the Python environment, the Gemma student and the ReasoningBank embedder into your class folder (`/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`). Your home has a ~50GB quota, so nothing big goes there. Run it again after pulling a change to `pyproject.toml`.
    ```bash
    cd ~/handoff && source infra/env.sh
@@ -50,7 +50,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 
 ## Code map
 
-- `configs/conditions/`: who acts, judges and extracts in each phase, by role (`student` or `teacher`). `--model` and `--teacher` choose a `configs/models/` config for each role, so any component can run on any model. Until the API client is in, `--teacher student_gemma` (any config of the served weights works) dry-runs the handoff conditions. Phases with two actors (`q3a_shadow`) aren't supported yet.
+- `configs/conditions/`: who acts, judges and extracts in each phase, by role (`student` or `teacher`). `--model` and `--teacher` choose a `configs/models/` config for each role, so any component can run on any model. `--teacher teacher_flash_38` uses Gemini (see [docs/GEMINI.md](docs/GEMINI.md)); `--teacher student_gemma` (any config of the served weights) dry-runs the handoff conditions for free. The run id names the models used. Phases with two actors (`q3a_shadow`) aren't supported yet.
 - `src/handoff/llm.py`: model clients. `make_llm` and `make_embedder` turn a config into a client; an API backend (e.g. Gemini, with its key in an env var) plugs in there.
 - `src/handoff/reasoningbank.py`: the actor, judge and extractor, with ReasoningBank's prompts.
 - `src/handoff/memory.py`: the memory bank and its retrieval.
@@ -60,6 +60,8 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 ## More
 
 - [docs/INSOMNIA.md](docs/INSOMNIA.md): cluster rules and gotchas (account, GPUs, storage, bad nodes).
+- [docs/GEMINI.md](docs/GEMINI.md): Gemini API key setup and running the teacher models.
 - [docs/WEEK1.md](docs/WEEK1.md): no-memory baselines.
 - [docs/WEEK2.md](docs/WEEK2.md): ReasoningBank on the student vs no memory.
+- Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

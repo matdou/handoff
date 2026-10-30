@@ -1,7 +1,10 @@
 """Run a condition over one benchmark stream and write one JSONL row per task.
 
-Usage (inside serve_and_run.sbatch, so a vLLM server is up):
-  python -m handoff.run --condition full_stream_student --model student_gemma --benchmark math500 --seed 0
+Usage (inside serve_and_run.sbatch, so a vLLM server is up for the student):
+  python -m handoff.run --condition no_memory_student --model student_gemma --benchmark math500 --seed 0
+  python -m handoff.run --condition half_stream_student --model student_gemma --benchmark ddxplus
+Teacher roles take --teacher, e.g. a Gemini teacher (needs $GEMINI_API_KEY, no GPU):
+  python -m handoff.run --condition no_memory_teacher --teacher teacher_flash_38 --benchmark math500 --limit 10
 
 With memory (ReasoningBank), each task first retrieves memory items learned from earlier tasks. In a learning phase,
 the judge then labels the answer and the extractor turns it into new memory items, saved in the task's row.
@@ -17,6 +20,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import openai
+
 from handoff import reasoningbank
 from handoff.bench import BENCHMARKS
 from handoff.bench.streams import load_stream
@@ -29,7 +34,7 @@ def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--condition", required=True)
     p.add_argument("--model", help="student model config, e.g. student_gemma")
-    p.add_argument("--teacher", help="teacher model config")
+    p.add_argument("--teacher", help="teacher model config, e.g. teacher_flash_38")
     p.add_argument("--benchmark", help="defaults to the condition's benchmark")
     p.add_argument("--seed", type=int, default=0, help="stream order and sampling seed")
     p.add_argument("--concurrency", type=int, default=16, help="tasks in flight at once")
@@ -53,7 +58,7 @@ def read_rows(path: Path) -> list[dict]:
 def resolve_handoff(condition: ConditionConfig, n_tasks: int) -> ConditionConfig:
     """Turn a fractional handoff_at into a stream position: 0.5 of a 500-task stream is 250."""
     if isinstance(condition.handoff_at, float):
-        return condition.model_copy(update={"handoff_at": int(condition.handoff_at * n_tasks)})
+        return condition.model_copy(update={"handoff_at": max(1, int(condition.handoff_at * n_tasks))})
     return condition
 
 
@@ -150,25 +155,45 @@ async def main():
             async with limit:
                 sources = bank.retrieve(idx, before=start) if bank else []
                 memories = [item for source in sources for item in bank.items[source]]
-                response = await reasoningbank.act(actor, bench, task, memories, args.seed)
-                grade = bench.grade(task, response.text)
-                row = {
-                    "run_id": run_id, "idx": idx, "task_id": task.id, "phase": number, "actor_model": actor.model.name,
-                    "memory_from": sources, "prediction": response.text, "extracted_answer": grade.extracted,
-                    "correct": grade.correct, "gold": task.gold, "finish_reason": response.finish_reason,
-                    "tokens": response.tokens(), "latency_s": response.latency_s, "judge": None, "extractor": None,
+                row = {"run_id": run_id, "idx": idx, "task_id": task.id, "phase": number,
+                       "actor_model": actor.model.name, "memory_from": sources, "judge": None, "extractor": None}
+                try:
+                    if hasattr(bench, "solve"):  # multi-turn benchmarks run their own conversation loop
+                        prediction, responses = await bench.solve(actor, task, memories, args.seed)
+                        answer = "\n\n".join(r.text for r in responses)  # the whole trajectory, for judge and extractor
+                    else:
+                        response = await reasoningbank.act(actor, bench, task, memories, args.seed)
+                        prediction, responses, answer = response.text, [response], response.text
+                except openai.APIError as e:  # one failed request fails this task, not the whole run
+                    print(f"{task.id}: actor request failed, task counted wrong: {e}")
+                    prediction, responses, answer = ([] if hasattr(bench, "solve") else ""), [], ""
+                    row["error"] = str(e)
+                grade = bench.grade(task, prediction)
+                row |= {
+                    "prediction": prediction, "extracted_answer": grade.extracted, "correct": grade.correct,
+                    "gold": task.gold, "finish_reason": responses[-1].finish_reason if responses else None,
+                    "n_calls": len(responses),
+                    "texts": [r.text for r in responses] if hasattr(bench, "solve") else None,  # multi-turn: every reply
+                    "tokens": {k: sum(r.tokens()[k] for r in responses) for k in ("in", "out", "reasoning")},
+                    "latency_s": round(sum(r.latency_s for r in responses), 2),
                 }
-                if phase.learn:
+                if phase.learn and "error" not in row:
                     judge, extractor = llms[phase.judge], llms[phase.extractor]
-                    verdict = await reasoningbank.judge(judge, bench, task, response.text, args.seed, memory.max_tokens)
-                    items, extraction = await reasoningbank.extract(
-                        extractor, bench, task, response.text, verdict, args.seed, memory.max_tokens
-                    )
-                    bank.add(idx, items)
-                    row["judge"] = {"model": judge.model.name, "success": verdict.success, "output": verdict.response.text,
-                                    "finish_reason": verdict.response.finish_reason, "tokens": verdict.response.tokens()}
-                    row["extractor"] = {"model": extractor.model.name, "items": items, "output": extraction.text,
-                                        "finish_reason": extraction.finish_reason, "tokens": extraction.tokens()}
+                    try:
+                        verdict = await reasoningbank.judge(judge, bench, task, answer, args.seed, memory.max_tokens)
+                        items, extraction = await reasoningbank.extract(
+                            extractor, bench, task, answer, verdict, args.seed, memory.max_tokens
+                        )
+                    except openai.APIError as e:  # nothing learned from this task, the run goes on
+                        print(f"{task.id}: judge/extractor request failed, nothing learned: {e}")
+                        row["error"] = str(e)
+                    else:
+                        bank.add(idx, items)
+                        row["judge"] = {"model": judge.model.name, "success": verdict.success,
+                                        "output": verdict.response.text, "finish_reason": verdict.response.finish_reason,
+                                        "tokens": verdict.response.tokens()}
+                        row["extractor"] = {"model": extractor.model.name, "items": items, "output": extraction.text,
+                                            "finish_reason": extraction.finish_reason, "tokens": extraction.tokens()}
             out.write(json.dumps(row | {"git_commit": commit, "timestamp": time.time()}) + "\n")
             out.flush()
 
@@ -176,9 +201,12 @@ async def main():
             await asyncio.gather(*(solve(idx, task, start) for idx, task in batch))
 
     rows = read_rows(items_path)
-    half = len(stream) // 2
-    first, second = [r for r in rows if r["idx"] < half], [r for r in rows if r["idx"] >= half]
-    print(f"done: accuracy {accuracy(rows)}, first half {accuracy(first)}, second half {accuracy(second)}")
+    if condition.handoff_at is None:
+        print(f"done: accuracy {accuracy(rows)}")
+    else:
+        m = condition.handoff_at
+        before, after = [r for r in rows if r["idx"] < m], [r for r in rows if r["idx"] >= m]
+        print(f"done: accuracy {accuracy(rows)}, before handoff {accuracy(before)}, after handoff {accuracy(after)}")
     judged = [r for r in rows if r.get("judge")]
     if judged:
         agreement = sum(bool(r["judge"]["success"]) == r["correct"] for r in judged) / len(judged)

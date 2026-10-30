@@ -3,7 +3,9 @@ import json
 import sys
 import zlib
 
+import httpx2
 import numpy as np
+import openai
 import pytest
 
 from handoff import run
@@ -68,7 +70,7 @@ def test_baseline_run_resumes_without_duplicates(tmp_path, monkeypatch, capsys):
     rows = run.read_rows(items)
     assert sorted(r["idx"] for r in rows) == list(range(len(llm.gold_by_profile)))
     assert sum(not r["correct"] for r in rows) == 1
-    assert "accuracy 0.999 (1764 tasks), first half 1.000 (882 tasks), second half 0.999 (882 tasks)" in capsys.readouterr().out
+    assert "done: accuracy 0.999 (1764 tasks)\n" in capsys.readouterr().out  # no handoff: no split
 
 
 def test_reasoningbank_run_learns_between_batches_and_resumes(tmp_path, monkeypatch):
@@ -149,3 +151,34 @@ MEMORY = MemoryConfig(name="m", embedder="e", top_k=1, batch_size=16, max_tokens
 def test_batch_start(condition, positions, starts):
     c = run.resolve_handoff(load(ConditionConfig, "conditions", condition), 500)
     assert [run.batch_start(c, MEMORY if c.memory else None, i) for i in positions] == starts
+
+
+def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
+    """A request error (timeout, context overflow, ...) marks that task wrong and the run carries on."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", "no_memory_student", "--model", "student_gemma",
+                                      "--benchmark", "ddxplus", "--limit", "20"])
+    llm = use_fakes(monkeypatch)
+    answer = llm.chat
+    calls = []
+
+    async def flaky_chat(messages, seed, max_tokens=None):
+        calls.append(1)
+        if len(calls) == 5:
+            raise openai.APITimeoutError(request=httpx2.Request("POST", "http://localhost/v1"))
+        return await answer(messages, seed, max_tokens)
+
+    llm.chat = flaky_chat
+    asyncio.run(run.main())
+    rows = run.read_rows(tmp_path / "no_memory_student_student_gemma_ddxplus_seed0_limit20" / "items.jsonl")
+    assert len(rows) == 20 and sum(not r["correct"] for r in rows) == 1
+    assert [r for r in rows if "error" in r][0]["correct"] is False
+
+
+def test_summary_splits_at_the_handoff(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", "q1_frozen", "--model", "student_gemma",
+                                      "--teacher", "student_gemma", "--benchmark", "ddxplus", "--limit", "120"])
+    use_fakes(monkeypatch)
+    asyncio.run(run.main())
+    assert "before handoff 1.000 (100 tasks), after handoff 1.000 (20 tasks)" in capsys.readouterr().out

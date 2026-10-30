@@ -29,3 +29,12 @@ BASE = {"name": "x", "benchmark": "math500", "max_cost_usd": 1}
 def test_invalid_conditions_rejected(bad):
     with pytest.raises(ValidationError):
         ConditionConfig.model_validate(BASE | bad)
+
+
+@pytest.mark.parametrize("bad", [
+    {"backend": "gemini", "revision": "abc"},  # vLLM-only field on an API model
+    {"backend": "openrouter"},
+])
+def test_invalid_models_rejected(bad):
+    with pytest.raises(ValidationError):
+        ModelConfig.model_validate({"name": "x", "model_id": "y"} | bad)

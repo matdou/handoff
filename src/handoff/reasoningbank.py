@@ -117,13 +117,18 @@ async def extract(
 
 
 def parse_judgment(text: str) -> tuple[bool | None, str]:
-    """(success, thoughts) from the judge's 'Thoughts: ... Status: success|failure', using the last status given."""
-    statuses = list(re.finditer(r"status\W*(success|fail)", text, re.IGNORECASE))
-    if not statuses:
+    """(success, thoughts) from the judge's 'Thoughts: ... Status: success|failure'. Reads the last line that starts with
+    'Status' and its last success/failure word, so a judge that echoes the template ('"success" or "failure"') before
+    its verdict, or only echoes it, isn't read as a success."""
+    lines = list(re.finditer(r"(?im)^[\W_]*status\b.*$", text))
+    if not lines:
         return None, text.strip()
-    last = statuses[-1]
+    last = lines[-1]
+    words = re.findall(r"success|fail", last[0], re.IGNORECASE)
+    if not words:
+        return None, text.strip()
     thoughts = re.sub(r"^\W*thoughts\b\W*", "", text[:last.start()], flags=re.IGNORECASE).rstrip(" \t\n*")
-    return last[1].lower() == "success", thoughts
+    return words[-1].lower() == "success", thoughts
 
 
 def clip(text: str, chars: int) -> str:

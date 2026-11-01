@@ -51,7 +51,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 
 ## Models and roles
 
-- `configs/models/`: one file per model. `backend: vllm` (the default) is served in the job by `serve_and_run.sbatch`; `backend: gemini` calls the Gemini API with `$GEMINI_API_KEY` (see [docs/GEMINI.md](docs/GEMINI.md)). A new model is a new file.
+- `configs/models/`: one file per model. `backend: vllm` (the default) is served in the job by `serve_and_run.sbatch`; `backend: gemini` calls the Gemini API with `$GEMINI_API_KEY`, and `backend: vertex` calls Gemini on Agent Platform (Vertex AI) with your Google Cloud credentials instead of a key (see [docs/GEMINI.md](docs/GEMINI.md)). A new model is a new file.
 - `configs/conditions/`: which role (`student` or `teacher`) acts, judges and extracts in each phase. Phase 2 starts at `handoff_at`, a fraction of the stream (0.5 in every two-phase condition, so phase 2 is the second half that every run reports). `--student` and `--teacher` pick each role's model, so any ReasoningBank component (actor, judge, extractor) can run on any model, served by vLLM or behind an API; a run uses at most these two. The retrieval embedder is set in `configs/memory/reasoningbank.yaml` and runs inside the run process with sentence-transformers, which only the cluster setup installs: run memory conditions there (with `run_api.sbatch` if every role is an API model).
 - `teacher_proxy` is a free stand-in teacher (Gemma 4 31B, 4-bit, 23 GB) served by vLLM, until the Gemini key is set up. Download it with `sbatch infra/slurm/setup.sbatch teacher_proxy`.
 - A run whose roles use two vLLM models needs a server for each: list them comma-separated and ask for one GPU per model. E.g. the student answers and the stand-in teacher judges and extracts, here on the first 32 tasks (a full stream takes much longer: the 31B teacher judges and extracts the whole first half):
@@ -74,7 +74,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 ## More
 
 - [docs/INSOMNIA.md](docs/INSOMNIA.md): cluster rules and gotchas (account, GPUs, storage, bad nodes).
-- [docs/GEMINI.md](docs/GEMINI.md): Gemini API key setup and running the teacher models.
+- [docs/GEMINI.md](docs/GEMINI.md): Gemini API key or Agent Platform setup, and running the teacher models.
 - [docs/WEEK1.md](docs/WEEK1.md): no-memory baselines.
 - [docs/TEACHER_BASELINES.md](docs/TEACHER_BASELINES.md): Gemini 3.6 Flash vs 3.8 Flash, no memory, 10 problems.
 - [docs/WEEK2.md](docs/WEEK2.md): ReasoningBank on the student vs no memory (MATH-500, DDXPlus).

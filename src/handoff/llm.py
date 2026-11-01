@@ -3,8 +3,9 @@ through `LLM.chat`, so any component can run on any model. The model config's `b
 
 - vllm:   a server started by infra/slurm/serve_and_run.sbatch in the same job (see vllm_url)
 - gemini: the Gemini API (OpenAI-compatible endpoint), key from $GEMINI_API_KEY
+- vertex: Gemini on Agent Platform (Vertex AI, OpenAI-compatible endpoint), signed in with Application Default Credentials
 
-API keys can also go in a git-ignored .env file at the repo root (see .env.example).
+API keys (and $GOOGLE_CLOUD_PROJECT) can also go in a git-ignored .env file at the repo root (see .env.example).
 Variables already set in the environment win over .env.
 """
 
@@ -24,7 +25,7 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 @dataclass
 class Backend:
-    base_url: str | None  # None: the job's vLLM server for the model (see vllm_url)
+    base_url: str | None  # None: the job's vLLM server for the model (see vllm_url); {project}: see vertex_auth
     key_env: str | None  # env var holding the API key; None: no key needed
     max_retries: int  # retries on 429/5xx, with the client's exponential backoff
     seed: bool  # whether the API accepts a sampling seed (Gemini's OpenAI endpoint rejects it with a 400)
@@ -34,6 +35,9 @@ BACKENDS = {
     "vllm": Backend(base_url=None, key_env=None, max_retries=2, seed=True),
     "gemini": Backend(base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
                       key_env="GEMINI_API_KEY", max_retries=8, seed=False),
+    # Signs in with Application Default Credentials instead of a key (see vertex_auth).
+    "vertex": Backend(base_url="https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/endpoints/openapi",
+                      key_env=None, max_retries=8, seed=True),
 }
 
 
@@ -62,9 +66,42 @@ def vllm_url(model: ModelConfig) -> str:
     return urls[model.model_id]
 
 
+def vertex_auth():
+    """The project, extra headers and an async access-token function from Application Default Credentials (made by
+    `gcloud auth application-default login`, or a service-account file in $GOOGLE_APPLICATION_CREDENTIALS).
+    Tokens expire after an hour, so the client asks for one before each request and it's refreshed when expired.
+    The project is $GOOGLE_CLOUD_PROJECT, else the one gcloud or the key file names, else the credentials' quota project
+    (the only one left on the cluster, which has no gcloud)."""
+    import google.auth
+    from google.auth.exceptions import DefaultCredentialsError
+    from google.auth.transport.requests import Request
+
+    try:
+        credentials, project = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    except DefaultCredentialsError as e:
+        raise SystemExit(f"backend vertex needs Application Default Credentials (see docs/GEMINI.md): {e}")
+    quota_project = getattr(credentials, "quota_project_id", None)
+    project = project or quota_project
+    if not project:
+        raise SystemExit("backend vertex: set $GOOGLE_CLOUD_PROJECT to the project that pays for the requests")
+    # User credentials bill their quota project, named in this header (google-auth's own transports add it the same way).
+    headers = {"x-goog-user-project": quota_project} if quota_project else {}
+
+    async def token() -> str:
+        if not credentials.valid:  # synchronous on purpose: concurrent requests then share one refresh (once an hour)
+            credentials.refresh(Request())
+        return credentials.token
+
+    return project, headers, token
+
+
 def make_client(model: ModelConfig) -> AsyncOpenAI:
     load_dotenv(ENV_FILE, override=False)
     backend = BACKENDS[model.backend]
+    if model.backend == "vertex":
+        project, headers, token = vertex_auth()
+        return AsyncOpenAI(base_url=backend.base_url.format(project=project), api_key=token, timeout=3600,
+                           max_retries=backend.max_retries, default_headers=headers)
     base_url = backend.base_url or vllm_url(model)
     if backend.key_env and not os.environ.get(backend.key_env):
         raise SystemExit(f"{model.name} uses backend {model.backend}: set ${backend.key_env}")

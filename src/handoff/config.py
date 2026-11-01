@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 Role = Literal["teacher", "student"]
-Backend = Literal["vllm", "gemini"]  # see handoff.llm.BACKENDS
+Backend = Literal["vllm", "gemini", "vertex"]  # see handoff.llm.BACKENDS
 Fraction = Annotated[float, Field(gt=0, lt=1)]
 
 

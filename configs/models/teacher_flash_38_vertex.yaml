@@ -1,0 +1,5 @@
+# Teacher: Gemini 3.8 Flash on Agent Platform (Vertex AI), signed in with Application Default Credentials (docs/GEMINI.md).
+name: teacher_flash_38_vertex
+model_id: google/gemini-3.8-flash  # Agent Platform's OpenAI-compatible endpoint names models <publisher>/<model>
+backend: vertex
+max_tokens: 30000  # same cap as the thinking students

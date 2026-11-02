@@ -4,6 +4,7 @@ Graded by execution accuracy: the predicted and gold queries are run on the data
 return the same rows (in the same order only when the gold query has ORDER BY).
 """
 
+import os
 import re
 import sqlite3
 from functools import cache
@@ -17,6 +18,7 @@ from handoff.bench.base import GradeResult, Task, with_memories
 from handoff.config import BenchmarkConfig, load as load_config
 
 MAX_SQLITE_STEPS = 10_000_000  # aborts runaway queries (e.g. accidental cross joins)
+DOMAIN = "text-to-SQL"
 
 
 def load() -> list[Task]:
@@ -39,7 +41,7 @@ def db_path(db_id: str) -> str:
         script = Path(get("schema.sql"))
         path = script.parent / f"{db_id}.sqlite"
         if not path.exists():
-            tmp = path.with_suffix(".tmp")
+            tmp = path.with_suffix(f".{os.getpid()}.tmp")  # one per process, so concurrent jobs don't share it
             tmp.unlink(missing_ok=True)
             with sqlite3.connect(tmp) as con:
                 con.executescript(script.read_text(errors="replace"))
@@ -60,10 +62,14 @@ def schema(db_id: str) -> str:
         return "\n".join(sql for (sql,) in con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND sql IS NOT NULL"))
 
 
+def task_text(task: Task) -> str:
+    """The task as the ReasoningBank judge and extractor see it."""
+    return f"SQLite database schema:\n{schema(task.meta['db_id'])}\n\nQuestion: {task.prompt}"
+
+
 def format_prompt(task: Task, memories: list[str]) -> list[dict]:
     content = (
-        f"SQLite database schema:\n{schema(task.meta['db_id'])}\n\n"
-        f"Question: {task.prompt}\n\n"
+        f"{task_text(task)}\n\n"
         "Write one SQLite query that answers the question. Reply with the query in a ```sql code block."
     )
     return [{"role": "user", "content": with_memories(content, memories)}]

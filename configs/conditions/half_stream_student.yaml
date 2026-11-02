@@ -1,0 +1,7 @@
+# ReasoningBank on the student: learn on the first half of the stream, then answer the second half with the frozen memory.
+name: half_stream_student
+benchmark: math500
+handoff_at: 0.5
+phase1: {actors: [student], judge: student, extractor: student, learn: true}
+phase2: {actors: [student], learn: false}
+memory: true

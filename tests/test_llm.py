@@ -2,7 +2,7 @@ import pytest
 
 from handoff import llm
 from handoff.config import ModelConfig, load
-from handoff.llm import make_client
+from handoff.llm import LLM, make_client
 
 
 @pytest.fixture(autouse=True)
@@ -11,12 +11,20 @@ def no_real_env_file(tmp_path, monkeypatch):
     monkeypatch.setattr(llm, "ENV_FILE", tmp_path / ".env")
     monkeypatch.setenv("GEMINI_API_KEY", "")  # records the original value so teardown restores it
     monkeypatch.delenv("GEMINI_API_KEY")
+    for name in ("GOOGLE_CLOUD_PROJECT", "GOOGLE_APPLICATION_CREDENTIALS"):
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
 
 
-def test_vllm_client_uses_serve_job_url(monkeypatch):
-    monkeypatch.setenv("HANDOFF_BASE_URL", "http://localhost:20001/v1")
-    client = make_client(load(ModelConfig, "models", "student_qwen"))
-    assert str(client.base_url).startswith("http://localhost:20001/v1")
+def test_vllm_client_finds_the_server_for_its_weights(monkeypatch):
+    """serve_and_run.sbatch lists one server per model; thinking on and off share the Gemma server."""
+    monkeypatch.setenv("HANDOFF_VLLM_URLS", "google/gemma-4-E4B-it=http://localhost:20001/v1 "
+                                            "google/gemma-4-31B-it-qat-w4a16-ct=http://localhost:20002/v1")
+    for name, url in [("student_gemma", "http://localhost:20001/v1"), ("student_gemma_think", "http://localhost:20001/v1"),
+                      ("teacher_proxy", "http://localhost:20002/v1")]:
+        assert str(make_client(load(ModelConfig, "models", name)).base_url).startswith(url)
+    with pytest.raises(SystemExit, match="no vLLM server for Qwen/Qwen3.5-9B"):
+        make_client(load(ModelConfig, "models", "student_qwen"))
 
 
 def test_gemini_client_needs_key(monkeypatch):
@@ -42,6 +50,62 @@ def test_real_env_var_beats_env_file(monkeypatch):
     assert make_client(load(ModelConfig, "models", "teacher_flash_38")).api_key == "from-shell"
 
 
+class FakeCredentials:
+    """Application Default Credentials whose token expires whenever a test sets valid to False."""
+
+    def __init__(self, quota_project_id=None):
+        self.quota_project_id, self.token, self.valid, self.refreshes = quota_project_id, None, False, 0
+
+    def refresh(self, request):
+        self.refreshes += 1
+        self.token, self.valid = f"token{self.refreshes}", True
+
+
+def fake_adc(monkeypatch, credentials, project=None):
+    """google.auth.default returns $GOOGLE_CLOUD_PROJECT (or gcloud's project) as `project` when set."""
+    import google.auth
+    monkeypatch.setattr(google.auth, "default", lambda scopes: (credentials, project))
+
+
+def test_vertex_client_signs_in_with_adc(monkeypatch):
+    fake_adc(monkeypatch, FakeCredentials(quota_project_id="my-project"))
+    client = make_client(load(ModelConfig, "models", "teacher_flash_38_vertex"))
+    assert str(client.base_url) == ("https://aiplatform.googleapis.com/v1/projects/my-project/locations/global/"
+                                    "endpoints/openapi/")
+    assert client.default_headers["x-goog-user-project"] == "my-project"
+
+
+def test_vertex_token_is_refreshed_when_expired(monkeypatch):
+    import asyncio
+    credentials = FakeCredentials(quota_project_id="my-project")
+    fake_adc(monkeypatch, credentials)
+    *_, token = llm.vertex_auth()
+    assert [asyncio.run(token()), asyncio.run(token())] == ["token1", "token1"]  # reused while valid
+    credentials.valid = False  # an hour later
+    assert asyncio.run(token()) == "token2"
+
+
+def test_vertex_project(monkeypatch):
+    fake_adc(monkeypatch, FakeCredentials(quota_project_id="quota-project"), project="env-project")
+    assert llm.vertex_auth()[:2] == ("env-project", {"x-goog-user-project": "quota-project"})
+    fake_adc(monkeypatch, FakeCredentials(), project="key-file-project")  # a service account: no quota project, no header
+    assert llm.vertex_auth()[:2] == ("key-file-project", {})
+    fake_adc(monkeypatch, FakeCredentials())
+    with pytest.raises(SystemExit, match="GOOGLE_CLOUD_PROJECT"):
+        llm.vertex_auth()
+
+
+def test_vertex_without_credentials(monkeypatch):
+    import google.auth
+    from google.auth.exceptions import DefaultCredentialsError
+
+    def no_credentials(scopes):
+        raise DefaultCredentialsError("not found")
+    monkeypatch.setattr(google.auth, "default", no_credentials)
+    with pytest.raises(SystemExit, match="Application Default Credentials"):
+        make_client(load(ModelConfig, "models", "teacher_flash_38_vertex"))
+
+
 class FakeCompletions:
     def __init__(self, usage):
         self.usage, self.kwargs = usage, None
@@ -62,22 +126,35 @@ def fake_client(usage):
 
 
 @pytest.mark.parametrize("model_name, usage, kwargs, out, reasoning", [
-    # Gemini: thinking only shows up in total_tokens; no seed, called by model_id.
+    # Gemini: thinking only shows up in total_tokens; no seed.
     ("teacher_flash_38", {"prompt_tokens": 18, "completion_tokens": 3, "total_tokens": 97},
      {"model": "gemini-3.8-flash"}, 79, 76),
     # Gemini also reporting reasoning_tokens must not count the same thinking twice.
     ("teacher_flash_38", {"prompt_tokens": 18, "completion_tokens": 3, "total_tokens": 97,
                           "completion_tokens_details": {"reasoning_tokens": 76}},
      {"model": "gemini-3.8-flash"}, 79, 76),
-    # vLLM: thinking is inside completion_tokens; seed sent, called by config name.
+    # Agent Platform: called as publisher/model; unlike the Gemini API, it takes a seed.
+    ("teacher_flash_38_vertex", {"prompt_tokens": 18, "completion_tokens": 3, "total_tokens": 97},
+     {"model": "google/gemini-3.8-flash", "seed": 0}, 79, 76),
+    # vLLM: thinking is inside completion_tokens; seed sent, called by HF id (what the server registers).
     ("student_qwen", {"prompt_tokens": 18, "completion_tokens": 79, "total_tokens": 97,
                       "completion_tokens_details": {"reasoning_tokens": 76}},
-     {"model": "student_qwen", "seed": 0}, 79, 76),
+     {"model": "Qwen/Qwen3.5-9B", "seed": 0}, 79, 76),
 ])
 def test_chat_per_backend(model_name, usage, kwargs, out, reasoning):
     import asyncio
     client, completions = fake_client(usage)
-    r = asyncio.run(llm.chat(client, load(ModelConfig, "models", model_name), [], seed=0))
+    r = asyncio.run(LLM(load(ModelConfig, "models", model_name), client).chat([], seed=0))
     assert (r.out_tokens, r.reasoning_tokens) == (out, reasoning)
     assert kwargs.items() <= completions.kwargs.items()
     assert ("seed" in completions.kwargs) == ("seed" in kwargs)
+
+
+def test_max_tokens_replaces_the_models_cap():
+    import asyncio
+    client, completions = fake_client({"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2})
+    model = LLM(load(ModelConfig, "models", "student_gemma_think"), client)
+    asyncio.run(model.chat([], seed=0))
+    assert completions.kwargs["max_tokens"] == 30000
+    asyncio.run(model.chat([], seed=0, max_tokens=16384))  # e.g. the ReasoningBank judge
+    assert completions.kwargs["max_tokens"] == 16384

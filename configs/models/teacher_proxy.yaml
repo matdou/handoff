@@ -1,0 +1,8 @@
+# Free stand-in teacher until Gemini is set up. Google's official 4-bit QAT build: 23 GB, one A6000.
+name: teacher_proxy
+model_id: google/gemma-4-31B-it-qat-w4a16-ct
+revision: 52f3f65bc7a02d555763bc923bd1d9094898219d
+max_model_len: 32768
+reasoning_parser: gemma4
+max_tokens: 30000
+sampling: {temperature: 1.0, top_p: 0.95, top_k: 64, chat_template_kwargs: {enable_thinking: true}}  # model card

@@ -1,6 +1,6 @@
 # handoff
 
-Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia, Fall 2026). The students (Gemma 4 E4B, Qwen3.5-9B) run with vLLM on Columbia's Insomnia cluster.
+Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia, Fall 2026). The students (Gemma 4 E4B, Qwen3.5-9B) run with vLLM on Columbia's Insomnia cluster, the teachers through the Gemini API, and memory follows [ReasoningBank](https://github.com/google-research/reasoning-bank). Benchmarks: MATH-500, DDXPlus, BFCL multi-turn and Spider.
 
 ## Getting started
 
@@ -17,25 +17,68 @@ Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia
    git clone https://github.com/matdou/handoff.git ~/handoff
    ```
    The repo is private: when git asks for a password, use a GitHub [personal access token](https://github.com/settings/tokens) (or add an SSH key from Insomnia to your GitHub account and clone with `git@github.com:matdou/handoff.git`).
-4. **One-time setup** (~1h): installs uv, the Python environment and both models into your class folder (`/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`, ~45GB). Your home has a ~50GB quota, so nothing big goes there.
+4. **Setup** (~1h the first time): installs uv, the Python environment, both students and the ReasoningBank embedder into your class folder (`/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`, ~45GB). Your home has a ~50GB quota, so nothing big goes there. Run it again after pulling a change to `pyproject.toml`.
    ```bash
    cd ~/handoff && source infra/env.sh
    sbatch infra/slurm/setup.sbatch
    ```
-5. **Run a baseline**, e.g. Qwen on MATH-500:
+   To download only some models, name them: `sbatch infra/slurm/setup.sbatch student_gemma` gets Gemma and the embedder.
+5. **Run the no-memory baseline**, e.g. Gemma on MATH-500:
    ```bash
    source infra/env.sh
-   sbatch -t 4:00:00 infra/slurm/serve_and_run.sbatch student_qwen \
-     uv run --no-sync python -m handoff.run --condition no_memory_student --model student_qwen --benchmark math500
+   sbatch -t 1:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch student_gemma \
+     uv run --no-sync python -m handoff.run --condition no_memory_student --student student_gemma --benchmark math500
    ```
    Check on it with `squeue -u $USER`. Results land in `$HANDOFF_RESULTS/<run>/items.jsonl` (one row per task). If a job stops, submitting the same command again resumes it.
 
 Jobs run entirely on the cluster, so you can close your laptop once they're submitted.
 
+## ReasoningBank
+
+`full_stream_student` runs ReasoningBank with the student in every role. For each task, it retrieves the memory items learned from the most similar earlier task, answers, judges its own answer (without the gold answer), and extracts new memory items from it. It runs on all four benchmarks; on BFCL, the judge and extractor read the conversation instead of a single answer. If your environment was set up before ReasoningBank was added, rerun the setup job first: it installs sentence-transformers and downloads the embedder. Then, e.g. on DDXPlus:
+```bash
+sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch student_gemma \
+  uv run --no-sync python -m handoff.run --condition full_stream_student --student student_gemma --benchmark ddxplus
+```
+- `half_stream_student` learns on the first half of the stream only (`handoff_at: 0.5`), then answers the second half with the frozen memory.
+- Every run ends by printing accuracy on all tasks, the first half and the second half of the stream.
+- `--student student_gemma_think` runs every role with thinking on. It's much slower: with `full_stream_student`, a DDXPlus stream needs about 2 h once vLLM is up, so use `-t 3:30:00`, and a BFCL stream about 4 h, so use `-t 5:30:00`. Run times for `half_stream_student` on all four benchmarks are in [docs/STUDENT_REASONING_BANK_BASELINE.md](docs/STUDENT_REASONING_BANK_BASELINE.md).
+- Try it first with `--limit 32` (and `-t 1:30:00`: vLLM alone can take 30–40+ min to start on a node with cold caches or when many jobs start at once). A limited run writes to its own `..._limit32` directory.
+- Settings are in `configs/memory/reasoningbank.yaml`. Tasks run in batches of `batch_size`, and a batch only sees memories from earlier batches (`batch_size: 1` is ReasoningBank's strictly sequential loop).
+- Each row adds `memory_from` (the stream positions whose items were in the prompt), `judge` (the verdict and raw output) and `extractor` (the memory items the task added). The memory bank is the `extractor.items` of all rows.
+- A results directory holds a single setup. If you edit the condition, a role's model or `reasoningbank.yaml` and rerun the same command, it stops instead of mixing the two runs. Delete the directory to start over. Each row also records the git commit of the code that produced it.
+- Everything fits Gemma's 32k context: the judge and extractor's `max_tokens` (16k, thinking included) leaves room for their prompts, which keep at most the last 12k characters of the answer (15k with the judge's reasoning, for the extractor). Memory items are capped at 3 per task and 1,000 characters each, so even `student_gemma_think`'s prompt (about 2k tokens at most, within the 2,768 that its 30k-token answers leave) has room for them. A BFCL conversation can still outgrow the context; that task then fails, as it does without memory.
+
+## Models and roles
+
+- `configs/models/`: one file per model. `backend: vllm` (the default) is served in the job by `serve_and_run.sbatch`; `backend: gemini` calls the Gemini API with `$GEMINI_API_KEY`, and `backend: vertex` calls Gemini on Agent Platform (Vertex AI) with your Google Cloud credentials instead of a key (see [docs/GEMINI.md](docs/GEMINI.md)). A new model is a new file.
+- `configs/conditions/`: which role (`student` or `teacher`) acts, judges and extracts in each phase. Phase 2 starts at `handoff_at`, a fraction of the stream (0.5 in every two-phase condition, so phase 2 is the second half that every run reports). `--student` and `--teacher` pick each role's model, so any ReasoningBank component (actor, judge, extractor) can run on any model, served by vLLM or behind an API; a run uses at most these two. The retrieval embedder is set in `configs/memory/reasoningbank.yaml` and runs inside the run process with sentence-transformers, which only the cluster setup installs: run memory conditions there (with `run_api.sbatch` if every role is an API model).
+- `teacher_proxy` is a free stand-in teacher (Gemma 4 31B, 4-bit, 23 GB) served by vLLM, until the Gemini key is set up. Download it with `sbatch infra/slurm/setup.sbatch teacher_proxy`.
+- A run whose roles use two vLLM models needs a server for each: list them comma-separated and ask for one GPU per model. E.g. the student answers and the stand-in teacher judges and extracts, here on the first 32 tasks (a full stream takes much longer: the 31B teacher judges and extracts the whole first half):
+  ```bash
+  sbatch -t 2:00:00 --gres=gpu:A6000:2 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch student_gemma,teacher_proxy \
+    uv run --no-sync python -m handoff.run --condition q3b_reverse_shadow --student student_gemma --teacher teacher_proxy --benchmark ddxplus --limit 32
+  ```
+  Configs of the same weights (e.g. `student_gemma` and `student_gemma_think`) share one server, so `--teacher student_gemma` dry-runs a handoff condition on one GPU.
+- Phases with two actors (`q3a_shadow`) aren't supported yet.
+
+## Code map
+
+- `src/handoff/llm.py`: model clients. `make_llm` turns a model config into a client for its backend; `Embedder` loads the retrieval embedder.
+- `src/handoff/reasoningbank.py`: the actor, judge and extractor, with ReasoningBank's prompts.
+- `src/handoff/memory.py`: the memory bank and its retrieval.
+- `src/handoff/run.py`: runs a condition over a benchmark stream.
+- `src/handoff/bench/`: loaders, prompts and graders for MATH-500, DDXPlus, BFCL multi-turn and Spider. BFCL runs its own multi-turn loop (`solve`).
+- `src/handoff/analysis.py`: summary table and plots. `src/handoff/regrade.py`: re-scores finished runs.
+
 ## More
 
 - [docs/INSOMNIA.md](docs/INSOMNIA.md): cluster rules and gotchas (account, GPUs, storage, bad nodes).
-- [docs/GEMINI.md](docs/GEMINI.md): Gemini API key setup and running the teacher models.
-- [docs/WEEK1.md](docs/WEEK1.md): baseline results so far.
+- [docs/GEMINI.md](docs/GEMINI.md): Gemini API key or Agent Platform setup, and running the teacher models.
+- [docs/WEEK1.md](docs/WEEK1.md): no-memory baselines.
+- [docs/TEACHER_BASELINES.md](docs/TEACHER_BASELINES.md): Gemini 3.6 Flash vs 3.8 Flash, no memory, 10 problems.
+- [docs/WEEK2.md](docs/WEEK2.md): ReasoningBank on the student vs no memory (MATH-500, DDXPlus).
+- [docs/STUDENT_REASONING_BANK_BASELINE.md](docs/STUDENT_REASONING_BANK_BASELINE.md): ReasoningBank on Gemma vs no memory on all four benchmarks (reruns WEEK2 and adds BFCL and Spider).
+- [docs/STUDENT_BASELINE.md](docs/STUDENT_BASELINE.md): Gemma without memory on all four benchmarks, with first- and second-half accuracy.
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

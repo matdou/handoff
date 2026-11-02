@@ -1,4 +1,5 @@
-"""Re-score finished runs with the current grader, from the stored predictions (no model calls).
+"""Re-score finished runs with the current grader, from the stored predictions (no model calls). It replaces
+items.jsonl, so rows that a still-running job writes afterwards would be lost.
 
 Usage: python -m handoff.regrade <run_dir> [<run_dir> ...]
 """

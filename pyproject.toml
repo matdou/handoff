@@ -8,9 +8,11 @@ dependencies = [
     "datasets>=3",
     "math-verify>=0.7",
     "openai>=1",
+    "numpy>=2",
     "python-dotenv>=1",
     "bfcl-eval==2026.3.23",
     "matplotlib>=3.8",
+    "google-auth[requests]>=2",
 ]
 
 [project.optional-dependencies]
@@ -21,6 +23,7 @@ serve = [
     "torchvision ; sys_platform == 'linux'",
     "torchaudio ; sys_platform == 'linux'",
     "torchcodec ; sys_platform == 'linux'",
+    "sentence-transformers>=6.2 ; sys_platform == 'linux'",
 ]
 
 [dependency-groups]

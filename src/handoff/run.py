@@ -21,6 +21,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import openai
+
 from handoff import reasoningbank
 from handoff.bench import BENCHMARKS
 from handoff.bench.streams import load_stream
@@ -154,7 +156,13 @@ async def main():
             async with limit:
                 sources = bank.retrieve(idx, before=start) if bank else []
                 memories = [item for source in sources for item in bank.items[source]]
-                attempt = await reasoningbank.act(actor, bench, task, memories, args.seed)
+                error = None
+                try:
+                    attempt = await reasoningbank.act(actor, bench, task, memories, args.seed)
+                except openai.APIError as e:  # one failed request fails this task, not the whole run
+                    print(f"{task.id}: actor request failed, task counted wrong: {e}")
+                    error = str(e)
+                    attempt = reasoningbank.Attempt([] if hasattr(bench, "solve") else "", "", [])
                 grade = bench.grade(task, attempt.prediction)
                 responses = attempt.responses
                 row = {
@@ -166,18 +174,26 @@ async def main():
                     "tokens": token_counts(responses), "latency_s": round(sum(r.latency_s for r in responses), 2),
                     "judge": None, "extractor": None,
                 }
-                if phase.learn:
+                if error:
+                    row["error"] = error
+                elif phase.learn:
                     judge, extractor = llms[phase.judge], llms[phase.extractor]
-                    verdict = await reasoningbank.judge(judge, bench, task, attempt.text, args.seed, memory.max_tokens)
-                    items, extraction = await reasoningbank.extract(
-                        extractor, bench, task, attempt.text, verdict, args.seed, memory.max_tokens
-                    )
-                    bank.add(idx, items)
-                    row["judge"] = {"model": judge.model.name, "success": verdict.success, "output": verdict.response.text,
-                                    "finish_reason": verdict.response.finish_reason,
-                                    "tokens": token_counts([verdict.response])}
-                    row["extractor"] = {"model": extractor.model.name, "items": items, "output": extraction.text,
-                                        "finish_reason": extraction.finish_reason, "tokens": token_counts([extraction])}
+                    try:
+                        verdict = await reasoningbank.judge(judge, bench, task, attempt.text, args.seed, memory.max_tokens)
+                        items, extraction = await reasoningbank.extract(
+                            extractor, bench, task, attempt.text, verdict, args.seed, memory.max_tokens
+                        )
+                    except openai.APIError as e:  # nothing learned from this task, the run goes on
+                        print(f"{task.id}: judge/extractor request failed, nothing learned: {e}")
+                        row["error"] = str(e)
+                    else:
+                        bank.add(idx, items)
+                        row["judge"] = {"model": judge.model.name, "success": verdict.success,
+                                        "output": verdict.response.text, "finish_reason": verdict.response.finish_reason,
+                                        "tokens": token_counts([verdict.response])}
+                        row["extractor"] = {"model": extractor.model.name, "items": items, "output": extraction.text,
+                                            "finish_reason": extraction.finish_reason,
+                                            "tokens": token_counts([extraction])}
             out.write(json.dumps(row | {"git_commit": commit, "timestamp": time.time()}) + "\n")
             out.flush()
 

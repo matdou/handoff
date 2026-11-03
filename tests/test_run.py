@@ -4,7 +4,9 @@ import sys
 import zlib
 from dataclasses import dataclass, replace
 
+import httpx2
 import numpy as np
+import openai
 import pytest
 
 from handoff import run
@@ -167,3 +169,27 @@ MEMORY = MemoryConfig(name="m", embedder="e", top_k=1, batch_size=16, max_tokens
 def test_batch_start(condition, positions, starts):
     c = run.resolve_handoff(load(ConditionConfig, "conditions", condition), 500)
     assert [run.batch_start(c, MEMORY if c.memory else None, i) for i in positions] == starts
+
+
+def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
+    """A request error (timeout, context overflow, ...) marks that task wrong, learns nothing from it, and the run
+    carries on. Here the 5th request fails: an actor call, or a judge call in the learning run."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    answer, calls = FakeLLM.chat, []
+
+    async def flaky_chat(self, messages, seed, max_tokens=None):
+        calls.append(1)
+        if len(calls) == 5:
+            raise openai.APITimeoutError(request=httpx2.Request("POST", "http://localhost/v1"))
+        return await answer(self, messages, seed, max_tokens)
+
+    monkeypatch.setattr(FakeLLM, "chat", flaky_chat)
+    for condition in ("no_memory_student", "full_stream_student"):
+        calls.clear()
+        monkeypatch.setattr(sys, "argv", ["run", "--condition", condition, "--student", "student_gemma",
+                                          "--benchmark", "ddxplus", "--limit", "20"])
+        use_fakes(monkeypatch)
+        asyncio.run(run.main())
+        rows = run.read_rows(tmp_path / f"{condition}_student_gemma_ddxplus_seed0_limit20" / "items.jsonl")
+        failed = [r for r in rows if "error" in r]
+        assert len(rows) == 20 and len(failed) == 1 and failed[0]["extractor"] is None

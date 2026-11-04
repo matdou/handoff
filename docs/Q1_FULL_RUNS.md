@@ -28,3 +28,31 @@ done; done
 ```
 
 If a job hits the time limit, submit the same command again: it resumes where it stopped.
+
+## Results (Nov 2026)
+
+All 6 runs finished every task (DDXPlus 1764 rows, BFCL 800), with no failed requests and all rows from commit `970b1e3`. The teacher solves the first half and builds memory; the student answers the second half with that memory frozen.
+
+| Benchmark | Seed | Teacher, first half | Student, second half | Judge agreement |
+|---|---|---|---|---|
+| DDXPlus | 0 | 75.7 | 73.1 | 77.1 |
+| DDXPlus | 1 | 72.9 | 71.8 | 74.1 |
+| DDXPlus | 2 | 76.2 | 74.0 | 77.2 |
+| **DDXPlus** | **mean** | **74.9 ± 1.8** | **73.0 ± 1.1** | **76.1** |
+| BFCL | 0 | 61.3 | 50.7 | 69.5 |
+| BFCL | 1 | 62.7 | 48.2 | 66.5 |
+| BFCL | 2 | 63.2 | 46.0 | 67.8 |
+| **BFCL** | **mean** | **62.4 ± 1.0** | **48.3 ± 2.4** | **67.9** |
+
+Accuracy in %, mean ± sample std over seeds. Judge agreement is how often the teacher's judge matches the grader on the first half.
+
+Student on the second half, compared with the same student without the teacher ([STUDENT_BASELINE.md](STUDENT_BASELINE.md), [STUDENT_REASONING_BANK_BASELINE.md](STUDENT_REASONING_BANK_BASELINE.md)):
+
+| Benchmark | No memory | Own memory | Teacher's memory (Q1) |
+|---|---|---|---|
+| DDXPlus | 65.0 ± 1.1 | 66.9 ± 3.2 | **73.0 ± 1.1** (+8.0 / +6.1) |
+| BFCL | 44.8 ± 0.7 | 46.3 ± 2.2 | **48.3 ± 2.4** (+3.5 / +2.0) |
+
+- **DDXPlus:** the handoff clearly helps. The student gains 8 points over no memory and 6 over its own memory, well beyond the seed spread.
+- **BFCL:** a smaller gain. +3.5 over no memory, but only +2.0 over its own memory, within the seed spread. The student stays far below the teacher (48 vs 62).
+- The BFCL runs hit the 8 h limit once and were resumed (272, 352 and 336 tasks done). Resuming doesn't change results. One BFCL answer each in seeds 0 and 2 stopped at the token limit (`length`), and counts as wrong.

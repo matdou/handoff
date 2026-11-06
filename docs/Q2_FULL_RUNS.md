@@ -71,3 +71,31 @@ done; done
 - Each run has a `done:` line and no `Traceback`.
 - Rows: 1764 for DDXPlus, 800 for BFCL.
 - Take accuracies from the `done:` lines. In a resumed run, rows in `items.jsonl` aren't in stream order, so counting the first half by line position is wrong.
+
+## Results (Nov 2026)
+
+All 6 runs finished every task (DDXPlus 1764 rows, BFCL 800, no duplicates), with no failed requests and all rows from commit `52e9741`. That commit differs from Q1's `970b1e3` only in how a failed request is handled, and none failed, so the two are comparable. Each run resumed after `burst` preemptions or a time limit, which doesn't change results. 1–2 BFCL answers per seed stopped at the token limit (`length`) and count as wrong.
+
+| Benchmark | Seed | Teacher, first half | Student, second half | Judge agreement: teacher | Judge agreement: student |
+|---|---|---|---|---|---|
+| DDXPlus | 0 | 76.0 | 73.1 | 77.8 | 73.6 |
+| DDXPlus | 1 | 73.2 | 73.5 | 75.4 | 72.3 |
+| DDXPlus | 2 | 74.0 | 71.3 | 75.5 | 70.6 |
+| **DDXPlus** | **mean** | **74.4 ± 1.4** | **72.6 ± 1.2** | **76.2** | **72.2** |
+| BFCL | 0 | 63.5 | 47.0 | 67.2 | 59.0 |
+| BFCL | 1 | 61.2 | 48.5 | 69.0 | 61.5 |
+| BFCL | 2 | 62.5 | 51.0 | 67.2 | 59.8 |
+| **BFCL** | **mean** | **62.4 ± 1.2** | **48.8 ± 2.0** | **67.8** | **60.1** |
+
+Accuracy in %, mean ± sample std over seeds. Judge agreement is how often the judge's verdict matches the grader: the teacher judges the first half, the student the second.
+
+Student on the second half, compared with the same student without the teacher ([STUDENT_BASELINE.md](STUDENT_BASELINE.md), [STUDENT_REASONING_BANK_BASELINE.md](STUDENT_REASONING_BANK_BASELINE.md)) and with Q1 ([Q1_FULL_RUNS.md](Q1_FULL_RUNS.md)):
+
+| Benchmark | No memory | Own memory | Q1: teacher's memory, frozen | Q2: teacher's memory, student keeps learning |
+|---|---|---|---|---|
+| DDXPlus | 65.0 ± 1.1 | 66.9 ± 3.2 | 73.0 ± 1.1 | **72.6 ± 1.2** |
+| BFCL | 44.8 ± 0.7 | 46.3 ± 2.2 | 48.3 ± 2.4 | **48.8 ± 2.0** |
+
+- **Q2 is the same as Q1:** −0.4 points on DDXPlus and +0.5 on BFCL, both well within the seed spread. When the student keeps adding to the teacher's memory, it neither helps nor hurts.
+- **The teacher's memory still carries the gain:** DDXPlus +7.6 over no memory and +5.7 over the student's own memory; BFCL +4.0 and +2.5.
+- **The student is a worse judge than the teacher:** 72 vs 76% agreement on DDXPlus, and 60 vs 68% on BFCL. So the memories it adds rest on noisier verdicts. This is a likely reason continuing to learn doesn't improve on frozen memory.

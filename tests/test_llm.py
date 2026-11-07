@@ -158,3 +158,17 @@ def test_max_tokens_replaces_the_models_cap():
     assert completions.kwargs["max_tokens"] == 30000
     asyncio.run(model.chat([], seed=0, max_tokens=16384))  # e.g. the ReasoningBank judge
     assert completions.kwargs["max_tokens"] == 16384
+
+
+def test_chat_without_completion_tokens():
+    """Agent Platform sometimes leaves completion_tokens out of the usage; the thinking in total_tokens still counts."""
+    import asyncio
+    from types import SimpleNamespace as NS
+
+    async def create(**kwargs):
+        usage = NS(prompt_tokens=18, completion_tokens=None, total_tokens=97, completion_tokens_details=None)
+        return NS(usage=usage, choices=[NS(finish_reason="stop", message=NS(content=None))])
+
+    client = NS(chat=NS(completions=NS(create=create)))
+    r = asyncio.run(LLM(load(ModelConfig, "models", "teacher_flash_38_vertex"), client).chat([], seed=0))
+    assert (r.text, r.out_tokens, r.reasoning_tokens) == ("", 79, 79)

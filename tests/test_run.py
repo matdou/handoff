@@ -114,6 +114,11 @@ def test_half_stream_run_freezes_memory_for_the_second_half(benchmark, tmp_path,
     assert all(r["phase"] == 2 and r["judge"] is None and r["extractor"] is None for r in second)
     assert all(len(r["memory_from"]) == 1 and r["memory_from"][0] < 20 for r in second)
     assert sum(ITEM in prompt for prompt in llm.prompts) >= 20  # BFCL tasks make one call per turn
+    if benchmark == "bfcl":
+        assert all(r["prompt"] is None and r["transcript"] for r in rows)
+    else:
+        assert all(r["transcript"] is None and (ITEM in r["prompt"][-1]["content"]) == bool(r["memory_from"])
+                   for r in rows)
 
 
 def test_roles_run_on_their_own_models(tmp_path, monkeypatch):
@@ -173,7 +178,8 @@ def test_batch_start(condition, positions, starts):
 
 def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
     """A request error (timeout, context overflow, ...) marks that task wrong, learns nothing from it, and the run
-    carries on. Here the 5th request fails: an actor call, or a judge call in the learning run."""
+    carries on. Here the 5th request fails: an actor call, or a judge call in the learning run. Resuming moves the
+    failed row to errors.jsonl and runs its task again."""
     monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
     answer, calls = FakeLLM.chat, []
 
@@ -183,13 +189,20 @@ def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
             raise openai.APITimeoutError(request=httpx2.Request("POST", "http://localhost/v1"))
         return await answer(self, messages, seed, max_tokens)
 
-    monkeypatch.setattr(FakeLLM, "chat", flaky_chat)
     for condition in ("no_memory_student", "full_stream_student"):
         calls.clear()
+        monkeypatch.setattr(FakeLLM, "chat", flaky_chat)
         monkeypatch.setattr(sys, "argv", ["run", "--condition", condition, "--student", "student_gemma",
                                           "--benchmark", "ddxplus", "--limit", "20"])
         use_fakes(monkeypatch)
         asyncio.run(run.main())
-        rows = run.read_rows(tmp_path / f"{condition}_student_gemma_ddxplus_seed0_limit20" / "items.jsonl")
+        out_dir = tmp_path / f"{condition}_student_gemma_ddxplus_seed0_limit20"
+        rows = run.read_rows(out_dir / "items.jsonl")
         failed = [r for r in rows if "error" in r]
         assert len(rows) == 20 and len(failed) == 1 and failed[0]["extractor"] is None
+
+        monkeypatch.setattr(FakeLLM, "chat", answer)
+        asyncio.run(run.main())
+        rows = run.read_rows(out_dir / "items.jsonl")
+        assert sorted(r["idx"] for r in rows) == list(range(20)) and not any("error" in r for r in rows)
+        assert run.read_rows(out_dir / "errors.jsonl") == failed

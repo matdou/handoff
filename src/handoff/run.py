@@ -107,10 +107,7 @@ async def main():
     out_dir.mkdir(parents=True, exist_ok=True)
     items_path = out_dir / "items.jsonl"
 
-    # Resume: keep only complete rows (drops a half-written last line), then skip their tasks.
     rows = read_rows(items_path)
-    items_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
-    done = {row["idx"] for row in rows}
 
     # run.json records the setup that made the rows; resuming them with other settings would mix two runs.
     setup = {
@@ -133,6 +130,16 @@ async def main():
         run_json.write_text(json.dumps({
             "run_id": run_id, **setup, "git_commit": commit, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
         }, indent=2))
+
+    # Resume: keep only complete rows (drops a half-written last line), then skip their tasks. Rows whose request
+    # failed move to errors.jsonl, and their tasks run again.
+    failed = [row for row in rows if "error" in row]
+    if failed:
+        with (out_dir / "errors.jsonl").open("a") as f:
+            f.write("".join(json.dumps(row) + "\n" for row in failed))
+        rows = [row for row in rows if "error" not in row]
+    items_path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    done = {row["idx"] for row in rows}
 
     tasks = {t.id: t for t in bench.load()}
     stream = load_stream(benchmark_name, args.seed)[:args.limit]
@@ -171,6 +178,9 @@ async def main():
                     "correct": grade.correct, "gold": task.gold,
                     "finish_reason": responses[-1].finish_reason if responses else None, "n_calls": len(responses),
                     "texts": [r.text for r in responses] if hasattr(bench, "solve") else None,  # multi-turn: every raw reply
+                    # The actor's input: the prompt, or for multi-turn the conversation after the system prompt.
+                    "prompt": None if hasattr(bench, "solve") else bench.format_prompt(task, memories),
+                    "transcript": attempt.text if hasattr(bench, "solve") else None,
                     "tokens": token_counts(responses), "latency_s": round(sum(r.latency_s for r in responses), 2),
                     "judge": None, "extractor": None,
                 }

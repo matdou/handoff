@@ -80,5 +80,8 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - [docs/WEEK2.md](docs/WEEK2.md): ReasoningBank on the student vs no memory (MATH-500, DDXPlus).
 - [docs/STUDENT_REASONING_BANK_BASELINE.md](docs/STUDENT_REASONING_BANK_BASELINE.md): ReasoningBank on Gemma vs no memory on all four benchmarks (reruns WEEK2 and adds BFCL and Spider).
 - [docs/STUDENT_BASELINE.md](docs/STUDENT_BASELINE.md): Gemma without memory on all four benchmarks, with first- and second-half accuracy.
+- [docs/Q1_FULL_RUNS.md](docs/Q1_FULL_RUNS.md): Q1, the student answers with the stand-in teacher's frozen memory (DDXPlus, BFCL, 3 seeds).
+- [docs/Q2_FULL_RUNS.md](docs/Q2_FULL_RUNS.md): Q2, the student keeps adding to the teacher's memory (DDXPlus, BFCL, 3 seeds).
+- [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

@@ -1,11 +1,11 @@
 # The problem and the fix
 
 The problem:
-- The shared class volume (`/insomnia001/depts/edu/COMSE6998_008_2026_3`) is full: `df -h` shows 2.5 GB free out of 5 TB. So you can't download the models (~40 GB) into your own class folder.
+- The shared class volume (`/insomnia001/depts/edu/COMSE6998_008_2026_3`) fills up: on Nov 1, 2026, `df -h` showed 2.5 GB free out of 5 TB (it had space again by Nov 6). Then you can't download the models (~40 GB) into your own class folder. Check first with `df -h <your class folder>`: if there's room, the normal setup in [INSOMNIA.md](INSOMNIA.md) is simpler.
 
 The fix:
 - **Models:** read them from a teammate who already downloaded them, through a link. Nothing is copied.
-- **Everything else** (Python environment, results, caches, ~15 GB): put it in your home folder. It has its own ~50 GB quota, separate from the full volume.
+- **Everything else** (Python environment, results, caches, ~15 GB): put it in your home folder. It has its own ~50 GB quota, separate from the class volume.
 - **Code:** you keep your own code checkout and your own environment. Only the model files are shared.
 
 ## Steps
@@ -27,7 +27,7 @@ ls $TM/hub/models--Qwen--Qwen3-Embedding-0.6B/snapshots             # 97b0c614be
 head -c 100 $TM/hub/models--google--gemma-4-31B-it-qat-w4a16-ct/snapshots/*/config.json; echo
 ```
 This confirms your teammate has all three models at the exact revisions the configs pin, and that you can open the files.
-- **If you get `Permission denied`:** ask them to run `chmod -R o+rX` on their `hf` folder.
+- **If you get `Permission denied`:** ask them to run `chmod -R g+rX` on their `hf` folder. That gives read access to the class group (`somedu`) only, which is usually already the case.
 
 ### 2. Link the models into your home
 ```bash
@@ -98,7 +98,7 @@ This is a short Q1 run: the teacher learns on 3 tasks, then the student answers 
 
 Yes. None of these steps deletes or changes your teammate's files, or anything you care about.
 - **The link (`ln -s`)** is only a pointer: it doesn't copy, move or change the teammate's models.
-- **Jobs only read models.** With `HF_HUB_OFFLINE=1`, nothing is ever downloaded into or written to the teammate's folder. `chmod o+rX` gives other users read access only, so you couldn't write there anyway.
+- **Jobs only read models.** With `HF_HUB_OFFLINE=1`, nothing is ever downloaded into or written to the teammate's folder. `chmod g+rX` gives read access only, so you couldn't write there anyway.
 - **Everything you create stays in your own home:**
   - `~/handoff_root/venv`: the Python environment
   - `~/handoff_root/results`: the run results

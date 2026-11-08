@@ -52,7 +52,7 @@ This submits 9 jobs: one per DDXPlus seed, and two per BFCL seed.
 
 If a job hits its time limit, submit the same command again: it resumes where it stopped. Resuming doesn't change the results.
 
-**Don't use `-p burst`:** `burst` jobs get preempted. Ours were stopped after ~30 minutes, over and over, and most of each slot went to starting vLLM.
+**Avoid `-p burst`:** `burst` jobs can be preempted. Ours were stopped after ~30 minutes, over and over, and most of each slot went to starting vLLM. Other jobs have run 20 h on it untouched, so it varies (see [INSOMNIA.md](INSOMNIA.md)).
 
 ## Checks
 

@@ -60,7 +60,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
     uv run --no-sync python -m handoff.run --condition q3b_reverse_shadow --student student_gemma --teacher teacher_proxy --benchmark ddxplus --limit 32
   ```
   Configs of the same weights (e.g. `student_gemma` and `student_gemma_think`) share one server, so `--teacher student_gemma` dry-runs a handoff condition on one GPU.
-- Phases with two actors (`q3a_shadow`) aren't supported yet.
+- `q3a_shadow` is shadow mode: in phase 1 the teacher and the student both attempt each task with the same memory items, the teacher judges both answers, and the student writes the memory items by contrasting them. A row's fields are the teacher's, so `correct` counts the teacher's answer; the student's attempt and the verdict on it are in the row's `shadow`. The run needs both servers, like any two-model run, and prints the shadow's accuracy after the `done:` line.
 
 ## Code map
 
@@ -82,6 +82,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - [docs/STUDENT_BASELINE.md](docs/STUDENT_BASELINE.md): Gemma without memory on all four benchmarks, with first- and second-half accuracy.
 - [docs/Q1_FULL_RUNS.md](docs/Q1_FULL_RUNS.md): Q1, the student answers with the stand-in teacher's frozen memory (DDXPlus, BFCL, 3 seeds).
 - [docs/Q2_FULL_RUNS.md](docs/Q2_FULL_RUNS.md): Q2, the student keeps adding to the teacher's memory (DDXPlus, BFCL, 3 seeds).
+- [docs/Q3_A_FULL_RUNS.md](docs/Q3_A_FULL_RUNS.md): Q3a, shadow mode: the student builds memory by contrasting its answers with the teacher's (DDXPlus, BFCL, 3 seeds).
 - [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

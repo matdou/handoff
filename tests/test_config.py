@@ -25,6 +25,11 @@ BASE = {"name": "x", "benchmark": "math500"}
     {"phase1": {"actors": ["student"], "learn": False}, "phase2": {"actors": ["student"], "learn": False}, "handoff_at": True},
     {"phase1": {"actors": ["oracle"], "learn": False}},
     {"phase1": {"actors": ["student"], "learn": False}, "typo": 1},
+    # Several actors only means shadow mode: the teacher answers and the student learns from the difference.
+    {"phase1": {"actors": ["teacher", "student"], "learn": False}},
+    {"phase1": {"actors": ["student", "student"], "judge": "teacher", "extractor": "student", "learn": True}, "memory": True},
+    {"phase1": {"actors": ["student", "teacher"], "judge": "teacher", "extractor": "student", "learn": True}, "memory": True},
+    {"phase1": {"actors": ["teacher", "student"], "judge": "teacher", "extractor": "teacher", "learn": True}, "memory": True},
 ])
 def test_invalid_conditions_rejected(bad):
     with pytest.raises(ValidationError):

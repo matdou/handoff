@@ -57,8 +57,12 @@ def load_runs(results_dir: Path) -> list[dict]:
 
 
 def total_tokens(row: dict) -> int:
-    """In + out tokens of every model call a task made: the actor's, and in a learning phase the judge's and extractor's."""
+    """In + out tokens of every model call a task made: the actor's, and in a learning phase the judge's and extractor's.
+    In shadow mode, also the second actor's attempt and the judge's verdict on it."""
     calls = [row["tokens"]] + [row[part]["tokens"] for part in ("judge", "extractor") if row.get(part)]
+    shadow = row.get("shadow")
+    if shadow:
+        calls += [shadow["tokens"]] + ([shadow["judge"]["tokens"]] if shadow["judge"] else [])
     return sum(c["in"] + c["out"] for c in calls)
 
 

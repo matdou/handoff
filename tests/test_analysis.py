@@ -71,6 +71,9 @@ def test_tokens_count_the_judge_and_extractor_too():
     row = {"tokens": {"in": 1, "out": 2}, "judge": {"tokens": {"in": 3, "out": 4}}, "extractor": {"tokens": {"in": 5, "out": 6}}}
     assert analysis.total_tokens(row) == 21
     assert analysis.total_tokens(row | {"judge": None, "extractor": None}) == 3
+    shadow = {"tokens": {"in": 7, "out": 8}, "judge": {"tokens": {"in": 9, "out": 10}}}
+    assert analysis.total_tokens(row | {"shadow": shadow}) == 21 + 34
+    assert analysis.total_tokens(row | {"shadow": shadow | {"judge": None}}) == 21 + 15
 
 
 def test_rolling():

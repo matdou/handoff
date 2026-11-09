@@ -82,6 +82,8 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - [docs/STUDENT_BASELINE.md](docs/STUDENT_BASELINE.md): Gemma without memory on all four benchmarks, with first- and second-half accuracy.
 - [docs/Q1_FULL_RUNS.md](docs/Q1_FULL_RUNS.md): Q1, the student answers with the stand-in teacher's frozen memory (DDXPlus, BFCL, 3 seeds).
 - [docs/Q2_FULL_RUNS.md](docs/Q2_FULL_RUNS.md): Q2, the student keeps adding to the teacher's memory (DDXPlus, BFCL, 3 seeds).
+- [docs/Q3B_FULL_RUNS.md](docs/Q3B_FULL_RUNS.md): Q3b, the student answers and the teacher judges and writes memory (DDXPlus, BFCL, 3 seeds).
+- [docs/PLAN.md](docs/PLAN.md): what's left, in what order, and what it costs.
 - [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

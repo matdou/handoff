@@ -43,6 +43,10 @@ All 6 runs finished every task (DDXPlus 1764 rows, BFCL 800), with no failed req
 | BFCL | 1 | 62.7 | 48.2 | 66.5 |
 | BFCL | 2 | 63.2 | 46.0 | 67.8 |
 | **BFCL** | **mean** | **62.4 ± 1.0** | **48.3 ± 2.4** | **67.9** |
+| MATH-500 | 0 | 98.8 | 92.8 | 99.2 |
+| MATH-500 | 1 | 98.8 | 91.6 | 98.8 |
+| MATH-500 | 2 | 97.6 | 94.0 | 98.8 |
+| **MATH-500** | **mean** | **98.4 ± 0.7** | **92.8 ± 1.2** | **98.9** |
 
 Accuracy in %, mean ± sample std over seeds. Judge agreement is how often the teacher's judge matches the grader on the first half.
 
@@ -57,12 +61,3 @@ Student on the second half, compared with the same student without the teacher (
 - **DDXPlus:** the handoff clearly helps. The student gains 8 points over no memory and 6 over its own memory, well beyond the seed spread.
 - **BFCL:** a smaller gain. +3.5 over no memory, but only +2.0 over its own memory, within the seed spread. The student stays far below the teacher (48 vs 62).
 - The BFCL runs hit the 8 h limit once and were resumed (272, 352 and 336 tasks done). Resuming doesn't change results. One BFCL answer each in seeds 0 and 2 stopped at the token limit (`length`), and counts as wrong.
-
-### MATH-500 (Nov 2026)
-
-| Seed | Teacher, first half | Student, second half | Judge agreement |
-|---|---|---|---|
-| 0 | 98.8 | 92.8 | 99.2 |
-| 1 | 98.8 | 91.6 | 98.8 |
-| 2 | 97.6 | 94.0 | 98.8 |
-| **mean** | **98.4 ± 0.7** | **92.8 ± 1.2** | **98.9** |

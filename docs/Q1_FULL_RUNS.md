@@ -52,7 +52,17 @@ Student on the second half, compared with the same student without the teacher (
 |---|---|---|---|
 | DDXPlus | 65.0 ± 1.1 | 66.9 ± 3.2 | **73.0 ± 1.1** (+8.0 / +6.1) |
 | BFCL | 44.8 ± 0.7 | 46.3 ± 2.2 | **48.3 ± 2.4** (+3.5 / +2.0) |
+| MATH-500 | 93.5 ± 1.7 | 91.9 ± 1.2 | **92.8 ± 1.2** (−0.7 / +0.9) |
 
 - **DDXPlus:** the handoff clearly helps. The student gains 8 points over no memory and 6 over its own memory, well beyond the seed spread.
 - **BFCL:** a smaller gain. +3.5 over no memory, but only +2.0 over its own memory, within the seed spread. The student stays far below the teacher (48 vs 62).
 - The BFCL runs hit the 8 h limit once and were resumed (272, 352 and 336 tasks done). Resuming doesn't change results. One BFCL answer each in seeds 0 and 2 stopped at the token limit (`length`), and counts as wrong.
+
+### MATH-500 (Nov 2026)
+
+| Seed | Teacher, first half | Student, second half | Judge agreement |
+|---|---|---|---|
+| 0 | 98.8 | 92.8 | 99.2 |
+| 1 | 98.8 | 91.6 | 98.8 |
+| 2 | 97.6 | 94.0 | 98.8 |
+| **mean** | **98.4 ± 0.7** | **92.8 ± 1.2** | **98.9** |

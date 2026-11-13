@@ -16,8 +16,9 @@ for run_dir in map(Path, sys.argv[1:]):
     tasks = {t.id: t for t in bench.load()}
     rows = read_rows(run_dir / "items.jsonl")
     for row in rows:
-        grade = bench.grade(tasks[row["task_id"]], row["prediction"])
-        row["correct"], row["extracted_answer"] = grade.correct, grade.extracted
+        for attempt in filter(None, (row, row.get("shadow"))):
+            grade = bench.grade(tasks[row["task_id"]], attempt["prediction"])
+            attempt["correct"], attempt["extracted_answer"] = grade.correct, grade.extracted
     tmp = run_dir / "items.jsonl.tmp"
     tmp.write_text("".join(json.dumps(row) + "\n" for row in rows))
     tmp.rename(run_dir / "items.jsonl")

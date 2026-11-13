@@ -9,7 +9,7 @@ import numpy as np
 import openai
 import pytest
 
-from handoff import run
+from handoff import reasoningbank, run
 from handoff.config import ConditionConfig, MemoryConfig, ModelConfig, load
 from handoff.llm import Response
 
@@ -136,6 +136,79 @@ def test_roles_run_on_their_own_models(tmp_path, monkeypatch):
     assert all(r["judge"]["model"] == r["extractor"]["model"] == "teacher_proxy" for r in rows if r["phase"] == 1)
 
 
+@pytest.mark.parametrize("benchmark", ["ddxplus", "bfcl"])
+def test_shadow_run(benchmark, tmp_path, monkeypatch, capsys):
+    """q3a_shadow: on the first half both models attempt every task with the same memory, the teacher judges both answers
+    and the student's extractor sees both. The second half is the student alone, on frozen memory. It resumes like any run."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", "q3a_shadow", "--student", "student_gemma",
+                                      "--teacher", "teacher_proxy", "--benchmark", benchmark, "--limit", "40"])
+    answer, calls = FakeLLM.chat, []
+
+    async def recorded_chat(self, messages, seed, max_tokens=None):
+        calls.append((self.model.name, messages))
+        return await answer(self, messages, seed, max_tokens)
+
+    monkeypatch.setattr(FakeLLM, "chat", recorded_chat)
+    llm = use_fakes(monkeypatch)
+    asyncio.run(run.main())
+
+    items = tmp_path / f"q3a_shadow_teacher_proxy_student_gemma_{benchmark}_seed0_limit40" / "items.jsonl"
+    rows = sorted(run.read_rows(items), key=lambda r: r["idx"])
+    first, second = rows[:20], rows[20:]
+    assert [r["idx"] for r in rows] == list(range(40))
+    for r in first:
+        assert r["phase"] == 1 and r["actor_model"] == "teacher_proxy" and r["shadow"]["actor_model"] == "student_gemma"
+        assert r["judge"]["model"] == r["shadow"]["judge"]["model"] == "teacher_proxy"
+        assert r["extractor"]["model"] == "student_gemma" and r["extractor"]["items"] == [ITEM]
+        assert r["shadow"]["tokens"]["in"] > 0 and "correct" in r["shadow"]
+        assert all(source < r["idx"] // 16 * 16 for source in r["memory_from"])
+    for r in second:
+        assert r["phase"] == 2 and r["actor_model"] == "student_gemma" and "shadow" not in r
+        assert r["judge"] is None and r["extractor"] is None
+        assert len(r["memory_from"]) == 1 and r["memory_from"][0] < 20
+    # 16 tasks have no memory yet, the 24 others have it, for both actors in phase 1: at least 4 + 4 + 20 prompts hold it.
+    assert sum(ITEM in prompt for prompt in llm.prompts) >= 28
+
+    judge_calls = [m for name, m in calls if "Status:" in m[0]["content"]]
+    extractor_calls = [(name, m) for name, m in calls if "# Memory Item i" in m[0]["content"]]
+    assert len(judge_calls) == 40 and all(name == "student_gemma" for name, _ in extractor_calls)
+    assert len(extractor_calls) == 20
+    assert all("**Your trajectory:**" in m[1]["content"] and "**The stronger agent's trajectory:**" in m[1]["content"]
+               for _, m in extractor_calls)
+    out = capsys.readouterr().out
+    assert "shadow (student_gemma): accuracy" in out and "judge on the shadow's answers agrees" in out
+
+    items.write_text("".join(json.dumps(r) + "\n" for r in rows[:25]))
+    asyncio.run(run.main())
+    assert sorted(r["idx"] for r in run.read_rows(items)) == list(range(40))
+
+
+def test_contrast_prompt_shows_both_attempts_and_verdicts():
+    """The extractor reads the student's answer as its own, and the two share one trajectory's budget."""
+    bench = run.BENCHMARKS["ddxplus"]
+    task = bench.load()[0]
+    captured = []
+
+    class Capture:
+        async def chat(self, messages, seed, max_tokens=None):
+            captured.append(messages)
+            return Response(ITEM, 1, 1, 0, "stop", 0.0)
+
+    def verdict(success, thoughts):
+        return reasoningbank.Verdict(success, thoughts, Response("", 1, 1, 0, "stop", 0.0))
+
+    items, _ = asyncio.run(reasoningbank.contrast(
+        Capture(), bench, task, "own answer", verdict(False, "wrong organ"), "x" * 20000, verdict(True, ""), 0, 64))
+
+    prompt = captured[0][1]["content"]
+    assert items == [ITEM]
+    assert prompt.index("own answer") < prompt.index("wrong organ") < prompt.index("**The stronger agent's trajectory:**")
+    assert "A reviewer says this attempt failed because: wrong organ" in prompt
+    assert "A reviewer says this attempt succeeded." in prompt  # no reason given: the verdict still shows
+    assert len(prompt) < reasoningbank.MAX_EXTRACTOR_INPUT_CHARS + len(bench.task_text(task)) + 200  # one trajectory's budget
+
+
 def test_resume_refuses_rows_from_other_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
     monkeypatch.setenv("HANDOFF_VLLM_URLS", "Qwen/Qwen3.5-9B=http://localhost/v1")  # the client is built but never called
@@ -153,7 +226,7 @@ def test_resume_refuses_rows_from_other_settings(tmp_path, monkeypatch):
     (["--condition", "no_memory_student"], "needs --student"),
     (["--condition", "no_memory_teacher", "--student", "student_qwen"], "needs --teacher"),
     (["--condition", "q1_frozen", "--student", "student_gemma"], "needs --teacher"),
-    (["--condition", "q3a_shadow", "--student", "student_gemma", "--teacher", "student_gemma"], "several actors"),
+    (["--condition", "q3a_shadow", "--student", "student_gemma"], "needs --teacher"),
 ])
 def test_unsupported_runs_exit_before_starting(argv, reason, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["run", *argv])

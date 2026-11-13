@@ -54,7 +54,7 @@ class MemoryConfig(Strict):
 
 
 class PhaseConfig(Strict):
-    actors: list[Role]
+    actors: list[Role]  # the first one's answer is the one counted; in shadow mode the student also attempts each task
     judge: Role | None = None
     extractor: Role | None = None
     learn: bool
@@ -65,6 +65,8 @@ class PhaseConfig(Strict):
             raise ValueError("a phase needs at least one actor")
         if self.learn and (self.judge is None or self.extractor is None):
             raise ValueError("learn: true needs a judge and an extractor")
+        if len(self.actors) > 1 and (self.actors != ["teacher", "student"] or not self.learn or self.extractor != "student"):
+            raise ValueError("several actors means shadow mode: actors [teacher, student], learn: true, extractor: student")
         return self
 
 

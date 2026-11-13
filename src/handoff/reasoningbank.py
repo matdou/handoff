@@ -77,6 +77,33 @@ Your output must strictly follow the Markdown format shown below:
 ```
 """
 
+# Shadow mode's extractor, adapted from ReasoningBank's self-contrast prompt for several trajectories (PARALLEL_SI).
+CONTRAST = """You are an expert in {domain}. You will be given a user query and two trajectories showing how two agents attempted the task: yours and a stronger agent's. Either may have succeeded or failed.
+
+## Guidelines
+Your goal is to **compare and contrast** these trajectories to identify the most useful and generalizable strategies as memory items. You will rely on these items to solve similar tasks on your own.
+Use **contrast reasoning**:
+  - Identify where your trajectory differs from the stronger agent's, and which differences decided the outcome.
+  - Identify patterns and strategies that led to success.
+  - Identify mistakes or inefficiencies from failed trajectories and formulate preventative strategies.
+
+## Important notes
+  - You must first think why the two trajectories differ, and then summarize the insights.
+  - You can extract *at most 3* memory items from both trajectories combined.
+  - You must not repeat similar or overlapping items.
+  - Prefer concrete, actionable procedures over abstract principles. Do not embed details that only apply to this task, such as its specific numbers or personal details.
+
+## Output Format
+Your output must strictly follow the Markdown format shown below:
+
+```
+# Memory Item i
+## Title <the title of the memory item>
+## Description <one sentence summary describing when or when NOT to use the memory item>
+## Content <1-3 sentences describing the insights learned to avoid such failures and successfully accomplishing similar tasks in the future>
+```
+"""
+
 
 @dataclass
 class Attempt:
@@ -123,6 +150,28 @@ async def extract(
     messages = [
         {"role": "system", "content": instructions.format(domain=bench.DOMAIN)},
         {"role": "user", "content": trajectory},
+    ]
+    response = await llm.chat(messages, seed, max_tokens)
+    return split_items(response.text), response
+
+
+async def contrast(
+    llm: LLM, bench, task: Task, own: str, own_verdict: Verdict, stronger: str, stronger_verdict: Verdict,
+    seed: int, max_tokens: int,
+) -> tuple[list[str], Response]:
+    """Shadow mode's extractor: memory items from how the agent's own answer differs from a stronger agent's."""
+
+    def trajectory(answer: str, verdict: Verdict) -> str:  # the two share one trajectory's budget, to fit the context
+        answer = clip(answer, MAX_INPUT_CHARS // 2)
+        reason = clip(verdict.thoughts, MAX_EXTRACTOR_INPUT_CHARS // 2 - len(answer))
+        outcome = "succeeded" if verdict.success else "failed"
+        return f"{answer}\n\nA reviewer says this attempt {outcome}" + (f" because: {reason}" if reason else ".")
+
+    messages = [
+        {"role": "system", "content": CONTRAST.format(domain=bench.DOMAIN)},
+        {"role": "user", "content": f"**Query:** {bench.task_text(task)}\n\n"
+                                    f"**Your trajectory:**\n{trajectory(own, own_verdict)}\n\n"
+                                    f"**The stronger agent's trajectory:**\n{trajectory(stronger, stronger_verdict)}"},
     ]
     response = await llm.chat(messages, seed, max_tokens)
     return split_items(response.text), response

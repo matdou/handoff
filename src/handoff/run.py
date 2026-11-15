@@ -4,6 +4,9 @@ Usage, student (inside serve_and_run.sbatch, so a vLLM server is up):
   python -m handoff.run --condition half_stream_student --student student_gemma --benchmark math500 --seed 0
 Usage, teacher (Gemini API, needs $GEMINI_API_KEY, runs anywhere):
   python -m handoff.run --condition no_memory_teacher --teacher teacher_flash_38 --benchmark math500 --limit 10
+--handoff-at moves a two-phase condition's handoff (e.g. 0.25: after a quarter of the stream). A run can start from
+another run's rows before its handoff (copied into its folder without run.json) when their phase 1 is the same, e.g. Q1
+from full_stream_teacher: resuming then rebuilds the memory from them and skips straight to the handoff.
 
 The condition says which role (student or teacher) acts, judges and extracts in each phase; --student and --teacher
 pick each role's model from configs/models/, so any component can run on any model. With memory (ReasoningBank), each
@@ -40,6 +43,7 @@ def parse_args():
     p.add_argument("--teacher", help="model config for the teacher role, e.g. teacher_flash_38 or teacher_proxy")
     p.add_argument("--benchmark", help="defaults to the condition's benchmark")
     p.add_argument("--seed", type=int, default=0, help="stream order and sampling seed")
+    p.add_argument("--handoff-at", type=float, help="replaces the condition's handoff_at (a fraction of the stream)")
     p.add_argument("--concurrency", type=int, default=16, help="tasks in flight at once")
     p.add_argument("--limit", type=int, help="only the first N tasks of the stream (for quick tests)")
     return p.parse_args()
@@ -107,6 +111,10 @@ def verdict_fields(judge, verdict: reasoningbank.Verdict) -> dict:
 async def main():
     args = parse_args()
     condition = load(ConditionConfig, "conditions", args.condition)
+    if args.handoff_at is not None:
+        if condition.handoff_at is None:
+            raise SystemExit(f"{condition.name} has no handoff to move.")
+        condition = ConditionConfig.model_validate(condition.model_dump() | {"handoff_at": args.handoff_at})
     memory = load(MemoryConfig, "memory", "reasoningbank") if condition.memory else None
     phases = [p for p in (condition.phase1, condition.phase2) if p]
     used = {role for p in phases for role in (*p.actors, p.judge, p.extractor)}
@@ -120,6 +128,8 @@ async def main():
     bench = BENCHMARKS[benchmark_name]
 
     run_id = f"{condition.name}_{'_'.join(llm.model.name for llm in llms.values())}_{benchmark_name}_seed{args.seed}"
+    if args.handoff_at is not None:
+        run_id += f"_handoff{args.handoff_at:g}"
     if args.limit:
         run_id += f"_limit{args.limit}"
     out_dir = Path(os.environ["HANDOFF_RESULTS"]) / run_id

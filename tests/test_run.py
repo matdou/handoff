@@ -1,5 +1,6 @@
 import asyncio
 import json
+import shutil
 import sys
 import zlib
 from dataclasses import dataclass, replace
@@ -279,3 +280,35 @@ def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
         rows = run.read_rows(out_dir / "items.jsonl")
         assert sorted(r["idx"] for r in rows) == list(range(20)) and not any("error" in r for r in rows)
         assert run.read_rows(out_dir / "errors.jsonl") == failed
+
+
+def test_handoff_at_moves_the_handoff_and_reuses_a_teacher_run(tmp_path, monkeypatch):
+    """--handoff-at 0.25 hands off after a quarter of the stream. Started from a full-stream teacher run's rows
+    before that point (without its run.json), the run skips to the handoff and retrieves what a run from scratch does."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    use_fakes(monkeypatch)
+
+    def main(*argv):
+        monkeypatch.setattr(sys, "argv", ["run", *argv, "--teacher", "teacher_proxy", "--benchmark", "ddxplus",
+                                          "--limit", "40"])
+        asyncio.run(run.main())
+
+    def rows(path):
+        return sorted(((r["idx"], r["phase"], r["actor_model"], r["memory_from"]) for r in run.read_rows(path)))
+
+    q1 = tmp_path / "q1_frozen_teacher_proxy_student_gemma_ddxplus_seed0_handoff0.25_limit40"
+    main("--condition", "q1_frozen", "--student", "student_gemma", "--handoff-at", "0.25")
+    scratch = rows(q1 / "items.jsonl")
+    assert [phase for _, phase, _, _ in scratch] == [1] * 10 + [2] * 30
+    assert json.loads((q1 / "run.json").read_text())["condition"]["handoff_at"] == 0.25
+
+    main("--condition", "full_stream_teacher")
+    teacher = run.read_rows(tmp_path / "full_stream_teacher_teacher_proxy_ddxplus_seed0_limit40" / "items.jsonl")
+    shutil.rmtree(q1)
+    q1.mkdir()
+    (q1 / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in teacher if r["idx"] < 10))
+    main("--condition", "q1_frozen", "--student", "student_gemma", "--handoff-at", "0.25")
+    assert rows(q1 / "items.jsonl") == scratch
+
+    with pytest.raises(SystemExit, match="no handoff"):
+        main("--condition", "full_stream_teacher", "--handoff-at", "0.25")

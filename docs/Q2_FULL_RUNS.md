@@ -86,6 +86,10 @@ All 6 runs finished every task (DDXPlus 1764 rows, BFCL 800, no duplicates), wit
 | BFCL | 1 | 61.2 | 48.5 | 69.0 | 61.5 |
 | BFCL | 2 | 62.5 | 51.0 | 67.2 | 59.8 |
 | **BFCL** | **mean** | **62.4 ± 1.2** | **48.8 ± 2.0** | **67.8** | **60.1** |
+| MATH-500 | 0 | 98.8 | 91.6 | 98.8 | 94.4 |
+| MATH-500 | 1 | 99.2 | 90.0 | 99.2 | 91.6 |
+| MATH-500 | 2 | 98.4 | 92.8 | 98.8 | 94.8 |
+| **MATH-500** | **mean** | **98.8 ± 0.4** | **91.5 ± 1.4** | **98.9** | **93.6** |
 | Spider | 0 | 82.6 | 76.1 | 81.8 | 75.6 |
 | Spider | 1 | 81.6 | 77.7 | 81.5 | 77.4 |
 | Spider | 2 | 82.5 | 76.7 | 81.4 | 76.9 |
@@ -99,6 +103,7 @@ Student on the second half, compared with the same student without the teacher (
 |---|---|---|---|---|
 | DDXPlus | 65.0 ± 1.1 | 66.9 ± 3.2 | 73.0 ± 1.1 | **72.6 ± 1.2** |
 | BFCL | 44.8 ± 0.7 | 46.3 ± 2.2 | 48.3 ± 2.4 | **48.8 ± 2.0** |
+| MATH-500 | 93.5 ± 1.7 | 91.9 ± 1.2 | 92.8 ± 1.2 | **91.5 ± 1.4** |
 | Spider | 76.9 ± 0.6 | 76.3 ± 1.1 | 76.8 ± 0.4 | **76.8 ± 0.8** |
 
 - **Q2 is the same as Q1:** −0.4 points on DDXPlus and +0.5 on BFCL, both well within the seed spread. When the student keeps adding to the teacher's memory, it neither helps nor hurts.

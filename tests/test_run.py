@@ -105,6 +105,8 @@ def test_half_stream_run_freezes_memory_for_the_second_half(benchmark, tmp_path,
     monkeypatch.setattr(sys, "argv", ["run", "--condition", "half_stream_student", "--student", "student_gemma",
                                       "--benchmark", benchmark, "--limit", "40"])
     llm = use_fakes(monkeypatch)
+    if benchmark == "ds1000":  # its tests run in DS-1000's own Python (see test_bench.py); here only the run's plumbing
+        monkeypatch.setattr(run.BENCHMARKS["ds1000"], "passes", lambda task, code: False)
     asyncio.run(run.main())
 
     items = tmp_path / f"half_stream_student_student_gemma_{benchmark}_seed0_limit40" / "items.jsonl"

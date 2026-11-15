@@ -1,6 +1,6 @@
 # handoff
 
-Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia, Fall 2026). The students (Gemma 4 E4B, Qwen3.5-9B) run with vLLM on Columbia's Insomnia cluster, the teachers through the Gemini API, and memory follows [ReasoningBank](https://github.com/google-research/reasoning-bank). Benchmarks: MATH-500, DDXPlus, BFCL multi-turn and Spider.
+Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia, Fall 2026). The students (Gemma 4 E4B, Qwen3.5-9B) run with vLLM on Columbia's Insomnia cluster, the teachers through the Gemini API, and memory follows [ReasoningBank](https://github.com/google-research/reasoning-bank). Benchmarks: MATH-500, DDXPlus, BFCL multi-turn, Spider and DS-1000.
 
 ## Getting started
 
@@ -84,5 +84,6 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - [docs/Q2_FULL_RUNS.md](docs/Q2_FULL_RUNS.md): Q2, the student keeps adding to the teacher's memory (DDXPlus, BFCL, 3 seeds).
 - [docs/Q3_A_FULL_RUNS.md](docs/Q3_A_FULL_RUNS.md): Q3a, shadow mode: the student builds memory by contrasting its answers with the teacher's (DDXPlus, BFCL, 3 seeds).
 - [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
+- [docs/DS1000.md](docs/DS1000.md): the DS-1000 benchmark: its separate test environment, setup and runs.
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

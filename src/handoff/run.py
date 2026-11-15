@@ -85,9 +85,12 @@ def batch_start(condition: ConditionConfig, memory: MemoryConfig | None, idx: in
     return start + (idx - start) // memory.batch_size * memory.batch_size
 
 
-def attempt_fields(bench, task, actor, attempt: reasoningbank.Attempt) -> dict:
+async def attempt_fields(bench, task, actor, attempt: reasoningbank.Attempt) -> dict:
     """What a row records about one actor's attempt at a task."""
-    grade = bench.grade(task, attempt.prediction)
+    if hasattr(bench, "grade_async"):  # a grader that runs code (DS-1000) mustn't block the other tasks meanwhile
+        grade = await bench.grade_async(task, attempt.prediction)
+    else:
+        grade = bench.grade(task, attempt.prediction)
     responses = attempt.responses
     return {
         "actor_model": actor.model.name, "prediction": attempt.prediction, "extracted_answer": grade.extracted,
@@ -193,11 +196,11 @@ async def main():
                     "run_id": run_id, "idx": idx, "task_id": task.id, "phase": number,
                     "memory_from": sources, "gold": task.gold,
                     "prompt": None if hasattr(bench, "solve") else bench.format_prompt(task, memories),  # the actor's input
-                    **attempt_fields(bench, task, actors[0], attempts[0]),
+                    **await attempt_fields(bench, task, actors[0], attempts[0]),
                     "judge": None, "extractor": None,
                 }
                 if len(actors) > 1:
-                    row["shadow"] = attempt_fields(bench, task, actors[1], attempts[1]) | {"judge": None}
+                    row["shadow"] = await attempt_fields(bench, task, actors[1], attempts[1]) | {"judge": None}
                 if error:
                     row["error"] = error
                 elif phase.learn:

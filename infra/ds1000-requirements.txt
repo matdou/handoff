@@ -1,0 +1,13 @@
+# DS-1000's test environment, from its environment.yml (github.com/xlang-ai/DS-1000): Python 3.10 and these pins.
+# PyTorch 2.2.0 (CPU) comes from the PyTorch index, see infra/slurm/setup_ds1000.sbatch.
+gensim==4.3.2
+matplotlib==3.8.4
+numpy==1.26.4
+pandas==1.5.3
+seaborn==0.13.2
+scikit-learn==1.4.0
+scipy==1.12.0
+statsmodels==0.14.1
+xgboost==2.0.3
+pyyaml
+tensorflow-cpu==2.16.1

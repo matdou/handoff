@@ -1,0 +1,4 @@
+name: ds1000
+dataset: xlangai/DS-1000
+split: test
+n_items: 1000

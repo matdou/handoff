@@ -43,6 +43,8 @@ class BenchmarkConfig(Strict):
     n_items: int
     databases: str | None = None  # HF repo with the SQLite files (Spider)
     databases_revision: str | None = None
+    revision: str | None = None  # of the dataset repo (Mind2Web)
+    top_k: PositiveInt | None = None  # candidate elements shown per step, ranked by MindAct's ranker (Mind2Web)
 
 
 class MemoryConfig(Strict):

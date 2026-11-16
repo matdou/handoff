@@ -13,6 +13,7 @@ dependencies = [
     "bfcl-eval==2026.3.23",
     "matplotlib>=3.8",
     "google-auth[requests]>=2",
+    "lxml>=5",
 ]
 
 [project.optional-dependencies]

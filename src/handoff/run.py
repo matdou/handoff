@@ -239,6 +239,10 @@ async def main():
     shadows = [r["shadow"] for r in rows if r.get("shadow")]
     if shadows:
         print(f"shadow ({shadows[0]['actor_model']}): accuracy {accuracy(shadows)}")
+    if hasattr(bench, "summary"):  # benchmark-specific metrics (Mind2Web: element accuracy, action F1, step success)
+        print(bench.summary(rows))
+        if shadows:
+            print(f"shadow: {bench.summary(shadows)}")
     for name, attempts in (("judge", rows), ("judge on the shadow's answers", shadows)):
         judged = [r for r in attempts if r.get("judge")]
         if judged:

@@ -1,6 +1,6 @@
 # handoff
 
-Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia, Fall 2026). The students (Gemma 4 E4B, Qwen3.5-9B) run with vLLM on Columbia's Insomnia cluster, the teachers through the Gemini API, and memory follows [ReasoningBank](https://github.com/google-research/reasoning-bank). Benchmarks: MATH-500, DDXPlus, BFCL multi-turn and Spider.
+Experiment harness for teacher-to-student memory handoff (Scaling LLMs, Columbia, Fall 2026). The students (Gemma 4 E4B, Qwen3.5-9B) run with vLLM on Columbia's Insomnia cluster, the teachers through the Gemini API, and memory follows [ReasoningBank](https://github.com/google-research/reasoning-bank). Benchmarks: MATH-500, DDXPlus, BFCL multi-turn, Spider and Mind2Web.
 
 ## Getting started
 
@@ -49,6 +49,14 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - A results directory holds a single setup. If you edit the condition, a role's model or `reasoningbank.yaml` and rerun the same command, it stops instead of mixing the two runs. Delete the directory to start over. Each row also records the git commit of the code that produced it.
 - Everything fits Gemma's 32k context: the judge and extractor's `max_tokens` (16k, thinking included) leaves room for their prompts, which keep at most the last 12k characters of the answer (15k with the judge's reasoning, for the extractor). Memory items are capped at 3 per task and 1,000 characters each, so even `student_gemma_think`'s prompt (about 2k tokens at most, within the 2,768 that its 30k-token answers leave) has room for them. A BFCL conversation can still outgrow the context; that task then fails, as it does without memory.
 
+## Mind2Web
+
+Three benchmarks, one per Mind2Web test split, as in ReasoningBank: `mind2web_task` (cross-task, 252 tasks), `mind2web_website` (cross-website, 177) and `mind2web_domain` (cross-domain, 912). Every condition, model and seed works with them as with the other benchmarks, e.g. `--benchmark mind2web_website`.
+- Each task is a web task with a recorded human demonstration. Each step shows the page from the demonstration, pruned to the 5 elements ranked highest by MindAct's candidate ranker (`top_k` in `configs/benchmarks/mind2web_*.yaml`), along with the task and the demonstration's last 5 actions. The model answers `CLICK [id]`, `TYPE [id] [value]` or `SELECT [id] [value]`, one call per step, like BFCL's multi-turn loop. This follows AWM's setup, which ReasoningBank compares against.
+- A task is `correct` only if every step is right (Mind2Web's success rate, SR), so accuracies are low: ReasoningBank reports 2–5% with Gemini 2.5. Each row's `extracted_answer` holds every step's parsed action and MindAct's step metrics. The run prints their macro averages after the `done:` line: element accuracy, action F1, step success rate (SSR) and SR. A step whose target isn't among the 5 candidates (about half of them) always fails, as in MindAct. It is still asked, so the judge and extractor can't tell which steps those are.
+- Data: the official test set and the ranker's scores, from `osunlp/Mind2Web` on HF (~800 MB). The first load preprocesses a split into a small cache next to the download, which takes a few minutes and up to ~5 GB of memory. Build the caches once in a job before submitting runs: `source infra/env.sh && sbatch -t 0:30:00 -c 2 --mem=16G --wrap "uv run --no-sync python -m handoff.bench.mind2web"`. It needs `lxml`, so rerun the setup job first if your environment predates Mind2Web.
+- The test set must not be redistributed online (Mind2Web's terms), so keep the cache in your class folder.
+
 ## Models and roles
 
 - `configs/models/`: one file per model. `backend: vllm` (the default) is served in the job by `serve_and_run.sbatch`; `backend: gemini` calls the Gemini API with `$GEMINI_API_KEY`, and `backend: vertex` calls Gemini on Agent Platform (Vertex AI) with your Google Cloud credentials instead of a key (see [docs/GEMINI.md](docs/GEMINI.md)). A new model is a new file.
@@ -68,7 +76,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - `src/handoff/reasoningbank.py`: the actor, judge and extractor, with ReasoningBank's prompts.
 - `src/handoff/memory.py`: the memory bank and its retrieval.
 - `src/handoff/run.py`: runs a condition over a benchmark stream.
-- `src/handoff/bench/`: loaders, prompts and graders for MATH-500, DDXPlus, BFCL multi-turn and Spider. BFCL runs its own multi-turn loop (`solve`).
+- `src/handoff/bench/`: loaders, prompts and graders for MATH-500, DDXPlus, BFCL multi-turn, Spider and Mind2Web. BFCL and Mind2Web run their own loop (`solve`); `dom.py` is Mind2Web's page pruning.
 - `src/handoff/analysis.py`: summary table and plots. `src/handoff/regrade.py`: re-scores finished runs.
 
 ## More

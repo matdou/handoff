@@ -1,0 +1,6 @@
+name: mind2web_domain
+dataset: osunlp/Mind2Web  # official test set (test.zip) and MindAct's candidate ranker scores (scores_all_data.pkl)
+revision: 17ece8eb89862368edc0cc806acee6fca5163474
+split: test_domain  # cross-domain: whole domains not seen in training
+n_items: 912
+top_k: 5  # candidate elements shown per step, as in AWM

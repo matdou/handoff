@@ -114,7 +114,7 @@ def test_half_stream_run_freezes_memory_for_the_second_half(benchmark, tmp_path,
     assert all(r["phase"] == 2 and r["judge"] is None and r["extractor"] is None for r in second)
     assert all(len(r["memory_from"]) == 1 and r["memory_from"][0] < 20 for r in second)
     assert sum(ITEM in prompt for prompt in llm.prompts) >= 20  # BFCL tasks make one call per turn
-    if benchmark == "bfcl":
+    if hasattr(run.BENCHMARKS[benchmark], "solve"):  # multi-call benchmarks (BFCL, Mind2Web) record the conversation
         assert all(r["prompt"] is None and r["transcript"] for r in rows)
     else:
         assert all(r["transcript"] is None and (ITEM in r["prompt"][-1]["content"]) == bool(r["memory_from"])
@@ -136,7 +136,7 @@ def test_roles_run_on_their_own_models(tmp_path, monkeypatch):
     assert all(r["judge"]["model"] == r["extractor"]["model"] == "teacher_proxy" for r in rows if r["phase"] == 1)
 
 
-@pytest.mark.parametrize("benchmark", ["ddxplus", "bfcl"])
+@pytest.mark.parametrize("benchmark", ["ddxplus", "bfcl", "mind2web_task"])
 def test_shadow_run(benchmark, tmp_path, monkeypatch, capsys):
     """q3a_shadow: on the first half both models attempt every task with the same memory, the teacher judges both answers
     and the student's extractor sees both. The second half is the student alone, on frozen memory. It resumes like any run."""
@@ -178,6 +178,8 @@ def test_shadow_run(benchmark, tmp_path, monkeypatch, capsys):
                for _, m in extractor_calls)
     out = capsys.readouterr().out
     assert "shadow (student_gemma): accuracy" in out and "judge on the shadow's answers agrees" in out
+    if benchmark.startswith("mind2web"):
+        assert "Mind2Web (40 tasks): element accuracy" in out and "shadow: Mind2Web (20 tasks)" in out  # phase 1 only
 
     items.write_text("".join(json.dumps(r) + "\n" for r in rows[:25]))
     asyncio.run(run.main())
@@ -279,3 +281,39 @@ def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
         rows = run.read_rows(out_dir / "items.jsonl")
         assert sorted(r["idx"] for r in rows) == list(range(20)) and not any("error" in r for r in rows)
         assert run.read_rows(out_dir / "errors.jsonl") == failed
+
+
+def test_mind2web_run_grades_every_step(tmp_path, monkeypatch, capsys):
+    """A model that always gives the demonstration's action succeeds on every step whose target is among the
+    candidates, and fails the others; the run prints MindAct's metrics. Rows regrade to the same result."""
+    from handoff.bench import mind2web
+
+    bench = run.BENCHMARKS["mind2web_task"]
+    gold = {}
+    for task in bench.load():
+        for i, step in enumerate(task.gold):
+            target = (step["targets"] or ["none"])[0]
+            gold[mind2web.step_messages(task, i, [])[1]["content"]] = mind2web.format_action(step["op"], target, step["value"])
+    calls = []
+
+    async def gold_chat(self, messages, seed, max_tokens=None):
+        calls.append(messages)
+        return Response(gold[messages[-1]["content"]], 1, 1, 0, "stop", 0.0)
+
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", "no_memory_student", "--student", "student_gemma",
+                                      "--benchmark", "mind2web_task", "--limit", "20"])
+    use_fakes(monkeypatch)
+    monkeypatch.setattr(FakeLLM, "chat", gold_chat)
+    asyncio.run(run.main())
+
+    tasks = {t.id: t for t in bench.load()}
+    rows = run.read_rows(tmp_path / "no_memory_student_student_gemma_mind2web_task_seed0_limit20" / "items.jsonl")
+    assert len(rows) == 20 and len(calls) == sum(len(tasks[r["task_id"]].gold) for r in rows)  # every step is asked
+    for r in rows:
+        shown = [bool(step["targets"]) for step in r["gold"]]
+        assert r["extracted_answer"]["step_success"] == [int(s) for s in shown]
+        assert r["correct"] == all(shown) and r["n_calls"] == len(shown) and len(r["texts"]) == len(shown)
+        assert r["transcript"].count("## Step ") == len(shown)
+        assert bench.grade(tasks[r["task_id"]], r["prediction"]).extracted == r["extracted_answer"]  # as regrade does
+    assert "Mind2Web (20 tasks): element accuracy" in capsys.readouterr().out

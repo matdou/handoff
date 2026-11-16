@@ -13,7 +13,7 @@ class Task:
 @dataclass
 class GradeResult:
     correct: bool
-    extracted: str | None  # the answer we parsed from the model output (None if none found)
+    extracted: str | dict | None  # the answer we parsed from the model output (None if none found; Mind2Web: per-step metrics)
 
 
 MEMORY_INTRO = (

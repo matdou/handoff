@@ -23,3 +23,5 @@ for run_dir in map(Path, sys.argv[1:]):
     tmp.write_text("".join(json.dumps(row) + "\n" for row in rows))
     tmp.rename(run_dir / "items.jsonl")
     print(f"{run_dir.name}: {len(rows)} rows, accuracy {sum(r['correct'] for r in rows) / len(rows):.3f}")
+    if hasattr(bench, "summary"):  # benchmark-specific metrics (Mind2Web)
+        print(bench.summary(rows))

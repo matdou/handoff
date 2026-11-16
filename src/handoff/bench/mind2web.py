@@ -55,8 +55,15 @@ INSTRUCTION = (
     "What should be the next action? Choose one element of the webpage above by its id. "
     "End your reply with the action on its own line, as `CLICK [id]`, `TYPE [id] [value]` or `SELECT [id] [value]`."
 )
-# The value runs to the last "]" on its line, since a few values hold one (e.g. "]AMC").
-ACTION = re.compile(r"\b(CLICK|TYPE|SELECT)\s*\[\s*(?:id\s*=\s*)?([^\]\s]+)\s*\](?:[ \t]*\[(.*)\])?", re.IGNORECASE)
+# An action: the operation, the element id and, for TYPE and SELECT, the value. Models don't always keep the brackets
+# (Gemma replies "CLICK 143"), so the id may be bare digits and the value the rest of the line. A bracketed value runs
+# to the last "]" on its line, since a few values hold one (e.g. "]AMC").
+ACTION = re.compile(
+    r"\b(CLICK|TYPE|SELECT)\b[ \t:]*"
+    r"(?:\[\s*(?:id\s*=\s*)?([^\]\s]+)\s*\]|(?:id\s*=\s*)?(\d+)\b)"
+    r"(?:[ \t]*\[(.*)\]|[ \t]+(\S[^\n]*))?",
+    re.IGNORECASE,
+)
 
 
 class _NoClasses(pickle.Unpickler):
@@ -137,9 +144,15 @@ def parse_action(text: str) -> tuple[str, str, str] | None:
     matches = list(ACTION.finditer(text or ""))
     if not matches:
         return None
-    op, element, value = matches[-1].groups()
+    op, element, bare_element, value, bare_value = matches[-1].groups()
     op = op.upper()
-    return op, element, "" if op == "CLICK" else (value or "").strip()
+    if op == "CLICK":
+        value = ""
+    elif value is not None:
+        value = value.strip()
+    else:  # unbracketed: the rest of the line, without the quotes or code marks around it
+        value = (bare_value or "").strip().strip("`*\"'").strip()
+    return op, element or bare_element, value
 
 
 def action_string(op: str, value: str) -> str:

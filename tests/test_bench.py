@@ -117,6 +117,16 @@ def gold_reply(gold: dict) -> str:
     ("TYPE [5]", ("TYPE", "5", "")),
     ("TYPE [91] []AMC]", ("TYPE", "91", "]AMC")),  # a value with a bracket (in the cross-domain split)
     ("Next: `TYPE [12] [New York]`.", ("TYPE", "12", "New York")),
+    # Without brackets, as Gemma replies.
+    ("CLICK 143", ("CLICK", "143", "")),
+    ("`CLICK 143`", ("CLICK", "143", "")),
+    ("The NBA link.\nCLICK id=143", ("CLICK", "143", "")),
+    ("TYPE 12 New York", ("TYPE", "12", "New York")),
+    ('TYPE 12 "New York"', ("TYPE", "12", "New York")),
+    ("`SELECT 7 One Way`", ("SELECT", "7", "One Way")),
+    ("TYPE [12] New York", ("TYPE", "12", "New York")),
+    ("TYPE 12", ("TYPE", "12", "")),
+    ("Click on the search box first.", None),  # a bare id must be a number
     ("I would click the search button.", None),
     ("", None),
 ])

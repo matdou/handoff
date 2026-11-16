@@ -76,12 +76,14 @@ cd ~/handoff
 unset HANDOFF_RESULTS VLLM_CACHE_ROOT
 export HANDOFF_ROOT=$HOME/handoff_root HF_HUB_OFFLINE=1
 export HF_DATASETS_CACHE=$HOME/handoff_root/hf_datasets
+export HANDOFF_MIND2WEB_CACHE=$HOME/handoff_root/mind2web
 source infra/env.sh
 echo $HANDOFF_RESULTS $VLLM_CACHE_ROOT $HF_DATASETS_CACHE   # all three must start with /insomnia001/home/<uni>/handoff_root
 ```
 - `HANDOFF_ROOT` points every path (environment, models, results, caches) at your home instead of the full class folder.
 - `HF_HUB_OFFLINE=1` makes jobs only read models, never download or write them.
 - `HF_DATASETS_CACHE` points the dataset cache at your copy from step 2 instead of the teammate's folder.
+- `HANDOFF_MIND2WEB_CACHE` keeps the Mind2Web data (~800 MB, downloaded once, see the README) in your home.
 - `unset` clears old values: `infra/env.sh` keeps a `HANDOFF_RESULTS` or `VLLM_CACHE_ROOT` that's already set. If you sourced it earlier in the same shell, before the `export` line, results and the vLLM cache would still go to the full class folder.
 - Do this in every new shell, or jobs will look in the wrong place. If the `echo` line prints a class-folder path, don't submit.
 

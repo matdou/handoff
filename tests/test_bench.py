@@ -223,3 +223,15 @@ def test_mind2web_pages_show_at_most_top_k_candidates_and_their_targets():
                 ids = re.findall(r"\bid=(\S+?)[\s>/]", page)
                 assert len(ids) <= top_k and len(set(ids)) == len(ids)
                 assert all(target in ids for target in gold["targets"])
+
+
+def test_mind2web_data_can_live_outside_the_hf_cache(tmp_path, monkeypatch):
+    """With $HANDOFF_MIND2WEB_CACHE set, the data is read from (and downloaded to) that folder, not the HF cache."""
+    calls = []
+    monkeypatch.setattr(mind2web, "hf_hub_download", lambda *args, **kwargs: calls.append(kwargs) or str(tmp_path / "f"))
+    cfg = load(BenchmarkConfig, "benchmarks", "mind2web_task")
+    mind2web.download(cfg, "test.zip")
+    monkeypatch.setenv("HANDOFF_MIND2WEB_CACHE", str(tmp_path))
+    mind2web.download(cfg, "test.zip")
+    assert [c["cache_dir"] for c in calls] == [None, str(tmp_path)]
+    assert all(c["revision"] == cfg.revision for c in calls)

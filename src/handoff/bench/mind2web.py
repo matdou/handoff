@@ -16,7 +16,8 @@ The three test splits are separate benchmarks: mind2web_task (cross-task, 252 ta
 (cross-website, 177) and mind2web_domain (cross-domain, 912), as in ReasoningBank. The data is the official test set
 (a zip with the password published in the Mind2Web README) and the candidate ranker's scores, both from
 osunlp/Mind2Web on HF. The first load preprocesses a split into a small JSON cache next to the download (a few
-minutes and a few GB of memory, so do it in a job: `python -m handoff.bench.mind2web`).
+minutes and a few GB of memory, so do it in a job: `python -m handoff.bench.mind2web`). $HANDOFF_MIND2WEB_CACHE, if
+set, is where both go instead of the HF cache.
 """
 
 import json
@@ -71,7 +72,10 @@ def config(name: str) -> BenchmarkConfig:
 
 
 def download(cfg: BenchmarkConfig, filename: str) -> Path:
-    return Path(hf_hub_download(cfg.dataset, filename, repo_type="dataset", revision=cfg.revision))
+    """The file from the HF cache, or from $HANDOFF_MIND2WEB_CACHE when set (e.g. a folder in your home when the HF
+    cache is a teammate's read-only one, see docs/SHARING_MODELS.md). Offline (HF_HUB_OFFLINE=1) once downloaded."""
+    cache_dir = os.environ.get("HANDOFF_MIND2WEB_CACHE") or None
+    return Path(hf_hub_download(cfg.dataset, filename, repo_type="dataset", revision=cfg.revision, cache_dir=cache_dir))
 
 
 def read_split(zip_path: Path, split: str):

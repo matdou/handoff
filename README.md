@@ -56,6 +56,7 @@ Three benchmarks, one per Mind2Web test split, as in ReasoningBank: `mind2web_ta
 - A task is `correct` only if every step is right (Mind2Web's success rate, SR), so accuracies are low: ReasoningBank reports 2–5% with Gemini 2.5. Each row's `extracted_answer` holds every step's parsed action and MindAct's step metrics. The run prints their macro averages after the `done:` line: element accuracy, action F1, step success rate (SSR) and SR. A step whose target isn't among the 5 candidates (about half of them) always fails, as in MindAct. It is still asked, so the judge and extractor can't tell which steps those are.
 - Data: the official test set and the ranker's scores, from `osunlp/Mind2Web` on HF (~800 MB). The first load preprocesses a split into a small cache next to the download, which takes a few minutes and up to ~5 GB of memory. Build the caches once in a job before submitting runs: `source infra/env.sh && sbatch -t 0:30:00 -c 2 --mem=16G --wrap "uv run --no-sync python -m handoff.bench.mind2web"`. It needs `lxml`, so rerun the setup job first if your environment predates Mind2Web.
 - The test set must not be redistributed online (Mind2Web's terms), so keep the cache in your class folder.
+- If you run from a teammate's models (see [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md)), their HF cache is read-only: set `HANDOFF_MIND2WEB_CACHE` to a folder in your home, and the data is downloaded there and read from there.
 
 ## Models and roles
 

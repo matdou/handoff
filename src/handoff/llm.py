@@ -159,4 +159,5 @@ class Embedder:
     def embed(self, texts: list[str], instruction: str | None = None) -> np.ndarray:
         """One unit-length row per text. `instruction` marks the texts as search queries for that purpose."""
         prompt = f"Instruct: {instruction}\nQuery:" if instruction else None  # Qwen3-Embedding's query format
-        return self.encoder.encode(texts, prompt=prompt, normalize_embeddings=True)
+        # Small batches: vLLM leaves ~4.6 GB of the GPU, and 32 long prompts (DS-1000's code) at once ran out of it.
+        return self.encoder.encode(texts, prompt=prompt, normalize_embeddings=True, batch_size=4)

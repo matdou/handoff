@@ -74,14 +74,19 @@ class ConditionConfig(Strict):
     name: str
     benchmark: str
     handoff_at: Fraction | None = None  # where phase 2 starts, as a fraction of the stream (0.5: the second half)
+    # Without a handoff, the two phases share the whole stream: phase 1's roles work on some tasks, phase 2's on the others.
+    on_demand: bool = False  # phase 1 gets the new tasks: no stored task is as similar as a cut-off the stream sets itself
+    at_random: dict[str, list[Fraction]] | None = None  # phase 1 gets tasks drawn at random: this share, by benchmark and seed
     phase1: PhaseConfig
     phase2: PhaseConfig | None = None
     memory: bool = False
 
     @model_validator(mode="after")
     def _check(self):
-        if (self.handoff_at is None) != (self.phase2 is None):
-            raise ValueError("handoff_at and phase2 must be set together")
+        if (self.handoff_at is not None) + self.on_demand + (self.at_random is not None) != (self.phase2 is not None):
+            raise ValueError("phase2 needs one of handoff_at, on_demand and at_random, and each of them needs phase2")
+        if self.on_demand and not self.memory:
+            raise ValueError("on_demand: true needs memory: true")
         if (self.phase1.learn or (self.phase2 and self.phase2.learn)) and not self.memory:
             raise ValueError("learn: true needs memory: true")
         return self

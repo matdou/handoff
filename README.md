@@ -49,10 +49,23 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - A results directory holds a single setup. If you edit the condition, a role's model or `reasoningbank.yaml` and rerun the same command, it stops instead of mixing the two runs. Delete the directory to start over. Each row also records the git commit of the code that produced it.
 - Everything fits Gemma's 32k context: the judge and extractor's `max_tokens` (16k, thinking included) leaves room for their prompts, which keep at most the last 12k characters of the answer (15k with the judge's reasoning, for the extractor). Memory items are capped at 3 per task and 1,000 characters each, so even `student_gemma_think`'s prompt (about 2k tokens at most, within the 2,768 that its 30k-token answers leave) has room for them. A BFCL conversation can still outgrow the context; that task then fails, as it does without memory.
 
+## The teacher on demand
+
+- `q3a_on_demand` and `q3b_on_demand` have no handoff: the teacher stays on call for the whole stream, but only works on the tasks that are new to the memory. A new task gets the condition's phase 1 roles (Q3a's or Q3b's) and its memory items are stored. The student answers any other task alone (phase 2's roles), and nothing is learned from it. The teacher is called less and less as the memory fills.
+- A task is new when no stored task is as similar to it as a cut-off, and the stream sets that cut-off itself, so there is nothing to tune. A task's similarity to the most similar earlier task is high when a task of its kind came before and low when it is the first of its kind. The cut-off is the point that best divides those two groups among the tasks seen so far (Otsu's method, `MemoryBank.stream_cutoffs`), set again at every batch.
+- A row's `new` says which way its task went, and `cutoff` where the cut-off was. The run prints `on demand: ... of ... tasks were new` after the `done:` line.
+- The ablations are conditions too. `q1_on_demand` gives the new tasks Q1's roles. `q3a_at_random` and `q3b_at_random` give the teacher as many tasks, drawn at random with the seed: a row's `drawn` says which, and the share of the tasks is in the condition file (`at_random`, by benchmark and seed).
+- They run like any two-model condition, e.g. on the first 48 tasks (every task of the first batch of 16 is new):
+  ```bash
+  sbatch -t 2:00:00 --gres=gpu:A6000:2 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch student_gemma_think,teacher_proxy \
+    uv run --no-sync python -m handoff.run --condition q3a_on_demand --student student_gemma_think --teacher teacher_proxy --benchmark ddxplus --limit 48
+  ```
+- Results and the commands for every run: [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md).
+
 ## Models and roles
 
 - `configs/models/`: one file per model. `backend: vllm` (the default) is served in the job by `serve_and_run.sbatch`; `backend: gemini` calls the Gemini API with `$GEMINI_API_KEY`, and `backend: vertex` calls Gemini on Agent Platform (Vertex AI) with your Google Cloud credentials instead of a key (see [docs/GEMINI.md](docs/GEMINI.md)). A new model is a new file.
-- `configs/conditions/`: which role (`student` or `teacher`) acts, judges and extracts in each phase. Phase 2 starts at `handoff_at`, a fraction of the stream (0.5 in every two-phase condition, so phase 2 is the second half that every run reports). `--student` and `--teacher` pick each role's model, so any ReasoningBank component (actor, judge, extractor) can run on any model, served by vLLM or behind an API; a run uses at most these two. The retrieval embedder is set in `configs/memory/reasoningbank.yaml` and runs inside the run process with sentence-transformers, which only the cluster setup installs: run memory conditions there (with `run_api.sbatch` if every role is an API model).
+- `configs/conditions/`: which role (`student` or `teacher`) acts, judges and extracts in each phase. Phase 2 starts at `handoff_at`, a fraction of the stream (0.5 in every condition that has one, so phase 2 is the second half that every run reports). The on-demand and at-random conditions have no handoff: their two phases share the whole stream (see [The teacher on demand](#the-teacher-on-demand)). `--student` and `--teacher` pick each role's model, so any ReasoningBank component (actor, judge, extractor) can run on any model, served by vLLM or behind an API; a run uses at most these two. The retrieval embedder is set in `configs/memory/reasoningbank.yaml` and runs inside the run process with sentence-transformers, which only the cluster setup installs: run memory conditions there (with `run_api.sbatch` if every role is an API model).
 - `teacher_proxy` is a free stand-in teacher (Gemma 4 31B, 4-bit, 23 GB) served by vLLM, until the Gemini key is set up. Download it with `sbatch infra/slurm/setup.sbatch teacher_proxy`.
 - A run whose roles use two vLLM models needs a server for each: list them comma-separated and ask for one GPU per model. E.g. the student answers and the stand-in teacher judges and extracts, here on the first 32 tasks (a full stream takes much longer: the 31B teacher judges and extracts the whole first half):
   ```bash
@@ -70,6 +83,7 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - `src/handoff/run.py`: runs a condition over a benchmark stream.
 - `src/handoff/bench/`: loaders, prompts and graders for MATH-500, DDXPlus, BFCL multi-turn and Spider. BFCL runs its own multi-turn loop (`solve`).
 - `src/handoff/analysis.py`: summary table and plots. `src/handoff/regrade.py`: re-scores finished runs.
+- `src/handoff/paper.py`: the paper's tables, from finished runs.
 
 ## More
 
@@ -83,6 +97,8 @@ sbatch -t 2:00:00 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch stude
 - [docs/Q1_FULL_RUNS.md](docs/Q1_FULL_RUNS.md): Q1, the student answers with the stand-in teacher's frozen memory (DDXPlus, BFCL, 3 seeds).
 - [docs/Q2_FULL_RUNS.md](docs/Q2_FULL_RUNS.md): Q2, the student keeps adding to the teacher's memory (DDXPlus, BFCL, 3 seeds).
 - [docs/Q3_A_FULL_RUNS.md](docs/Q3_A_FULL_RUNS.md): Q3a, shadow mode: the student builds memory by contrasting its answers with the teacher's (DDXPlus, BFCL, 3 seeds).
+- [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md): the paper's results: the handoff with Q1, Q3a and Q3b roles, the teacher on demand and its ablations (DDXPlus, BFCL, 3 seeds), with the commands for every run.
+- [docs/PAPER_APPENDIX.md](docs/PAPER_APPENDIX.md): the paper's appendix: the handoff moved to 5–25% of the stream, and on demand with a cut-off set by hand.
 - [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
 - Summary table and plots from runs: `uv run python -m handoff.analysis <results_dir> --out plots` (copy `$HANDOFF_RESULTS` locally first).
 - Tests (no GPU needed): `uv run pytest`.

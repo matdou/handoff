@@ -1,0 +1,7 @@
+# Ablation of q3b_on_demand: see q3a_at_random. Both draw the same tasks.
+name: q3b_at_random
+benchmark: ddxplus
+at_random: {ddxplus: [0.11621, 0.13209, 0.12868], bfcl: [0.2175, 0.22375, 0.2125]}
+phase1: {actors: [student], judge: teacher, extractor: teacher, learn: true}
+phase2: {actors: [student], learn: false}
+memory: true

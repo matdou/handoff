@@ -44,6 +44,18 @@ class FakeEmbedder:
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
 
+class TypeEmbedder:
+    """One axis per diagnosis: a patient is as similar as can be to any patient with the same diagnosis, and not at
+    all to the others."""
+
+    def __init__(self, gold_by_profile: dict):
+        self.gold_by_profile = gold_by_profile
+        self.axis = {gold: i for i, gold in enumerate(sorted(set(gold_by_profile.values())))}
+
+    def embed(self, texts, instruction=None):
+        return np.eye(len(self.axis))[[self.axis[self.gold_by_profile[t]] for t in texts]]
+
+
 def use_fakes(monkeypatch) -> FakeLLM:
     llm = FakeLLM(None, {t.prompt: t.gold for t in run.BENCHMARKS["ddxplus"].load()}, [])
     monkeypatch.setattr(run, "make_llm", lambda model: replace(llm, model=model))
@@ -243,6 +255,7 @@ MEMORY = MemoryConfig(name="m", embedder="e", top_k=1, batch_size=16, max_tokens
     ("half_stream_student", [0, 249, 250, 499], [0, 240, 250, 250]),  # handoff at 0.5 of 500 tasks
     ("q1_frozen", [249, 250, 499], [240, 250, 250]),  # the frozen phase 2 is one batch
     ("q2_continue", [250, 265, 266, 499], [250, 250, 266, 490]),  # phase 2 learns: batches restart at the handoff
+    ("q3a_on_demand", [0, 15, 16, 499], [0, 0, 16, 496]),  # no handoff: the whole stream learns
 ])
 def test_batch_start(condition, positions, starts):
     c = run.resolve_handoff(load(ConditionConfig, "conditions", condition), 500)
@@ -279,3 +292,121 @@ def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
         rows = run.read_rows(out_dir / "items.jsonl")
         assert sorted(r["idx"] for r in rows) == list(range(20)) and not any("error" in r for r in rows)
         assert run.read_rows(out_dir / "errors.jsonl") == failed
+
+
+def test_resume_accepts_a_run_json_from_before_a_setting_existed(tmp_path, monkeypatch):
+    """A run started before on_demand and at_random existed has neither in its run.json: it still resumes."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", "half_stream_student", "--student", "student_gemma",
+                                      "--benchmark", "ddxplus", "--limit", "40"])
+    use_fakes(monkeypatch)
+    asyncio.run(run.main())
+
+    out_dir = tmp_path / "half_stream_student_student_gemma_ddxplus_seed0_limit40"
+    setup = json.loads((out_dir / "run.json").read_text())
+    assert setup["condition"].pop("on_demand") is False and setup["condition"].pop("at_random") is None
+    (out_dir / "run.json").write_text(json.dumps(setup))
+    rows = run.read_rows(out_dir / "items.jsonl")
+    (out_dir / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[:25]))
+    asyncio.run(run.main())
+    assert sorted(r["idx"] for r in run.read_rows(out_dir / "items.jsonl")) == list(range(40))
+
+
+@pytest.mark.parametrize("condition", ["q3a_on_demand", "q3b_on_demand", "q1_on_demand"])
+def test_on_demand_keeps_the_teacher_for_the_new_tasks(condition, tmp_path, monkeypatch, capsys):
+    """There is no handoff: to the end of the stream, phase 1's roles work on the tasks that are new and the student
+    answers the others alone, leaving no memory. The stream sets the cut-off. Here a task is as similar as can be to
+    an earlier task of its diagnosis and not at all to the others, so once the stream has shown both cases the
+    cut-off sits between them and a task is new when no stored task has its diagnosis. Until then every task is new.
+    The row says where the cut-off was, and a run that resumes decides the same."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", condition, "--student", "student_gemma", "--teacher",
+                                      "teacher_proxy", "--limit", "120"])  # the condition's benchmark: ddxplus
+    llm = use_fakes(monkeypatch)
+    monkeypatch.setattr(run, "Embedder", lambda model: TypeEmbedder(llm.gold_by_profile))
+    asyncio.run(run.main())
+
+    out_dir = tmp_path / f"{condition}_teacher_proxy_student_gemma_ddxplus_seed0_limit120"
+    rows = sorted(run.read_rows(out_dir / "items.jsonl"), key=lambda r: r["idx"])
+    golds = [r["gold"] for r in rows]
+    seen, stored, expected, cutoffs = set(), set(), [], []
+    for start in range(0, 120, 16):  # a batch only sees what the batches before it stored
+        batch = golds[start:start + 16]
+        if start:
+            seen |= {gold in golds[:start] for gold in batch}  # did a task of its diagnosis come before: both cases yet?
+        cutoff = 0.5 if seen == {True, False} else None
+        new = [cutoff is None or gold not in stored for gold in batch]
+        cutoffs += [cutoff] * len(batch)
+        expected += new
+        stored.update(gold for gold, is_new in zip(batch, new) if is_new)
+    assert [r["cutoff"] for r in rows] == cutoffs and cutoffs[0] is None and cutoffs[-1] == 0.5
+    assert [r["new"] for r in rows] == expected and 16 < sum(expected) < 120
+    assert any(expected[60:]) and not all(expected[60:])  # the teacher is still on call late in the stream
+    for r in rows:
+        assert r["phase"] == 1
+        if r["new"]:
+            assert r["actor_model"] == ("student_gemma" if condition == "q3b_on_demand" else "teacher_proxy")
+            assert r["judge"]["model"] == "teacher_proxy" and r["extractor"]["items"] == [ITEM]
+            assert r["extractor"]["model"] == ("student_gemma" if condition == "q3a_on_demand" else "teacher_proxy")
+            assert ("shadow" in r) == (condition == "q3a_on_demand")
+        else:
+            assert r["actor_model"] == "student_gemma" and "shadow" not in r
+            assert r["judge"] is None and r["extractor"] is None
+            assert rows[r["memory_from"][0]]["new"] and rows[r["memory_from"][0]]["gold"] == r["gold"]
+    assert json.loads((out_dir / "run.json").read_text())["condition"]["on_demand"] is True
+    assert f"on demand: {sum(expected)} of 120 tasks were new" in capsys.readouterr().out
+
+    (out_dir / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[:40]))
+    asyncio.run(run.main())
+    resumed = sorted(run.read_rows(out_dir / "items.jsonl"), key=lambda r: r["idx"])
+    decided = [(r["new"], r["cutoff"], r["memory_from"]) for r in rows]
+    assert [(r["new"], r["cutoff"], r["memory_from"]) for r in resumed] == decided
+
+
+def test_at_random_draws_the_share_of_the_tasks(tmp_path, monkeypatch, capsys):
+    """The control for on demand: phase 1's roles work on the condition's share of the tasks (0.11621 of DDXPlus
+    seed 0: 14 of 120), drawn with the seed whatever the tasks are: the same tasks for Q3a and Q3b, and when the run
+    resumes. The student answers the others alone, with what the drawn tasks of earlier batches stored, and leaves
+    no memory."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    use_fakes(monkeypatch)
+    drawn = {}
+    for condition in ("q3a_at_random", "q3b_at_random"):
+        monkeypatch.setattr(sys, "argv", ["run", "--condition", condition, "--student", "student_gemma", "--teacher",
+                                          "teacher_proxy", "--benchmark", "ddxplus", "--limit", "120"])
+        asyncio.run(run.main())
+        out_dir = tmp_path / f"{condition}_teacher_proxy_student_gemma_ddxplus_seed0_limit120"
+        rows = sorted(run.read_rows(out_dir / "items.jsonl"), key=lambda r: r["idx"])
+        drawn[condition] = [r["drawn"] for r in rows]
+        assert sum(drawn[condition]) == 14 and "new" not in rows[0] and "cutoff" not in rows[0]
+        for r in rows:
+            assert r["phase"] == 1
+            if r["drawn"]:
+                assert r["actor_model"] == ("student_gemma" if condition == "q3b_at_random" else "teacher_proxy")
+                assert r["judge"]["model"] == "teacher_proxy" and r["extractor"]["items"] == [ITEM]
+                assert ("shadow" in r) == (condition == "q3a_at_random")
+            else:
+                assert r["actor_model"] == "student_gemma" and "shadow" not in r
+                assert r["judge"] is None and r["extractor"] is None
+            start = r["idx"] // 16 * 16
+            assert bool(r["memory_from"]) == any(drawn[condition][:start])  # a batch reads the earlier batches' drawn tasks
+            assert all(source < start and rows[source]["drawn"] for source in r["memory_from"])
+        assert "at random: 14 of 120 tasks were drawn" in capsys.readouterr().out
+
+        (out_dir / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[:40]))
+        asyncio.run(run.main())
+        resumed = sorted(run.read_rows(out_dir / "items.jsonl"), key=lambda r: r["idx"])
+        assert [(r["drawn"], r["memory_from"]) for r in resumed] == [(r["drawn"], r["memory_from"]) for r in rows]
+    assert drawn["q3a_at_random"] == drawn["q3b_at_random"]
+    assert 0 < sum(drawn["q3a_at_random"][:60]) < 14  # spread over the stream, not its first tasks
+
+
+@pytest.mark.parametrize("argv", [["--benchmark", "math500"], ["--benchmark", "ddxplus", "--seed", "3"]])
+def test_at_random_needs_its_share_for_the_benchmark_and_seed(argv, tmp_path, monkeypatch):
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", "q3a_at_random", "--student", "student_gemma",
+                                      "--teacher", "teacher_proxy", *argv])
+    use_fakes(monkeypatch)
+    with pytest.raises(SystemExit, match="no share"):
+        asyncio.run(run.main())
+    assert not list(tmp_path.iterdir())  # it stops before a results folder exists

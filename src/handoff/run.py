@@ -11,6 +11,12 @@ task first retrieves memory items learned from earlier tasks. In a learning phas
 and the extractor turns it into new memory items, saved in the task's row.
 In shadow mode (q3a_shadow), the teacher and the student both attempt a task with the same memory items, the judge labels
 both answers and the student's extractor contrasts them. The row is the teacher's; the student's attempt is in "shadow".
+The on-demand conditions (q3a_on_demand, q3b_on_demand, q1_on_demand) have no handoff. On the whole stream, phase 1's
+roles only work on a task that is new: no stored task is as similar to it as a cut-off the stream sets itself
+(MemoryBank.stream_cutoffs). Phase 2's roles (the student alone) answer the other tasks, and nothing is learned from
+those. The row's "new" says which way its task went, and "cutoff" where the cut-off was. The at-random conditions
+(q3a_at_random, q3b_at_random) are their control: phase 1's roles work on a share of the tasks drawn with the seed
+instead, whatever the tasks are. The row's "drawn" says which.
 Rerunning the same command resumes: tasks that already have a row are skipped.
 """
 
@@ -23,6 +29,7 @@ import subprocess
 import time
 from pathlib import Path
 
+import numpy as np
 import openai
 
 from handoff import reasoningbank
@@ -118,6 +125,8 @@ async def main():
     llms = {role: make_llm(load(ModelConfig, "models", names[role])) for role in roles}
     benchmark_name = args.benchmark or condition.benchmark
     bench = BENCHMARKS[benchmark_name]
+    if condition.at_random is not None and args.seed >= len(condition.at_random.get(benchmark_name, [])):
+        raise SystemExit(f"{condition.name} has no share of the tasks for {benchmark_name}, seed {args.seed}.")
 
     run_id = f"{condition.name}_{'_'.join(llm.model.name for llm in llms.values())}_{benchmark_name}_seed{args.seed}"
     if args.limit:
@@ -142,6 +151,8 @@ async def main():
     run_json = out_dir / "run.json"
     if rows and run_json.exists():
         previous = json.loads(run_json.read_text())
+        if "condition" in previous:  # written before a condition setting existed: that setting gets its default
+            previous["condition"] = ConditionConfig.model_validate(previous["condition"]).model_dump()
         changed = [key for key, value in setup.items() if key in previous and previous[key] != value]
         if changed:
             raise SystemExit(f"{out_dir} has rows made with a different {', '.join(changed)}. Delete it to start over.")
@@ -170,6 +181,12 @@ async def main():
         for row in rows:
             if row.get("extractor"):
                 bank.add(row["idx"], row["extractor"]["items"])
+    # Without a handoff, the tasks phase 1's roles work on. Neither way to pick them changes when the run resumes.
+    cutoffs = bank.stream_cutoffs(memory.batch_size) if condition.on_demand else None
+    drawn = None
+    if condition.at_random is not None:
+        share = condition.at_random[benchmark_name][args.seed]
+        drawn = set(np.random.RandomState(args.seed).permutation(len(stream))[:round(share * len(stream))].tolist())
     todo = [(idx, tasks[task_id]) for idx, task_id in enumerate(stream) if idx not in done]
     print(f"{run_id}: {len(done)} done, {len(todo)} to go")
 
@@ -178,10 +195,18 @@ async def main():
     with items_path.open("a") as out:
         async def solve(idx, task, start):
             number, phase = phase_at(condition, idx)
-            actors = [llms[role] for role in phase.actors]
             async with limit:
                 sources = bank.retrieve(idx, before=start) if bank else []
                 memories = [item for source in sources for item in bank.items[source]]
+                picked = cutoff = None
+                if cutoffs is not None:  # on demand: phase 1's roles only work on a task that is new
+                    cutoff = float(cutoffs[idx])
+                    picked = not sources or bank.similarity(idx, sources[0]) < cutoff
+                elif drawn is not None:  # at random: on a task that was drawn
+                    picked = idx in drawn
+                if picked is not None and not picked:
+                    phase = condition.phase2  # any other task goes to phase 2's roles, and leaves no memory
+                actors = [llms[role] for role in phase.actors]
                 error = None
                 try:
                     attempts = await asyncio.gather(*(reasoningbank.act(a, bench, task, memories, args.seed) for a in actors))
@@ -196,6 +221,10 @@ async def main():
                     **attempt_fields(bench, task, actors[0], attempts[0]),
                     "judge": None, "extractor": None,
                 }
+                if picked is not None:
+                    row["new" if drawn is None else "drawn"] = picked
+                    if cutoffs is not None:
+                        row["cutoff"] = cutoff if np.isfinite(cutoff) else None  # None: none yet, every task is new
                 if len(actors) > 1:
                     row["shadow"] = attempt_fields(bench, task, actors[1], attempts[1]) | {"judge": None}
                 if error:
@@ -236,6 +265,10 @@ async def main():
     half = len(stream) // 2
     first, second = [r for r in rows if r["idx"] < half], [r for r in rows if r["idx"] >= half]
     print(f"done: accuracy {accuracy(rows)}, first half {accuracy(first)}, second half {accuracy(second)}")
+    if condition.on_demand:
+        print(f"on demand: {sum(r['new'] for r in rows)} of {len(rows)} tasks were new")
+    if condition.at_random is not None:
+        print(f"at random: {sum(r['drawn'] for r in rows)} of {len(rows)} tasks were drawn")
     shadows = [r["shadow"] for r in rows if r.get("shadow")]
     if shadows:
         print(f"shadow ({shadows[0]['actor_model']}): accuracy {accuracy(shadows)}")

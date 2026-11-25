@@ -17,8 +17,9 @@ fi
 
 uv sync --extra serve
 
-# Download each model at the revision pinned in its config (default: both students), and the ReasoningBank embedder.
-for MODEL in ${@:-student_gemma student_qwen} embedder_qwen; do
+# Download each model at the revision pinned in its config (default: the student and the teacher), and the memory's
+# embedder.
+for MODEL in ${@:-student_gemma_think teacher_proxy} embedder_qwen; do
   ID=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').model_id)")
   REV=$(uv run python -c "from handoff.config import load, ModelConfig; print(load(ModelConfig, 'models', '$MODEL').revision)")
   uv run hf download "$ID" --revision "$REV"

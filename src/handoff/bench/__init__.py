@@ -1,3 +1,3 @@
-from handoff.bench import bfcl, ddxplus, math500, spider
+from handoff.bench import bfcl, ddxplus
 
-BENCHMARKS = {"math500": math500, "ddxplus": ddxplus, "bfcl": bfcl, "spider": spider}
+BENCHMARKS = {"ddxplus": ddxplus, "bfcl": bfcl}

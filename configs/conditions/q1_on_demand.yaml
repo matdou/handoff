@@ -1,8 +1,0 @@
-# Ablation of q3a_on_demand and q3b_on_demand: the same new tasks, with Q1's roles. The teacher answers a new task,
-# judges its own answer and writes the memory items.
-name: q1_on_demand
-benchmark: ddxplus
-on_demand: true
-phase1: {actors: [teacher], judge: teacher, extractor: teacher, learn: true}
-phase2: {actors: [student], learn: false}
-memory: true

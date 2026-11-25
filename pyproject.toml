@@ -6,12 +6,10 @@ dependencies = [
     "pydantic>=2",
     "pyyaml>=6",
     "datasets>=3",
-    "math-verify>=0.7",
     "openai>=1",
     "numpy>=2",
     "python-dotenv>=1",
     "bfcl-eval==2026.3.23",
-    "matplotlib>=3.8",
     "google-auth[requests]>=2",
 ]
 

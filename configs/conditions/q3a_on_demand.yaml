@@ -1,9 +1,0 @@
-# The teacher on demand, with Q3a's roles (shadow mode). There is no handoff: on the whole stream, phase 1's roles work
-# on a task only when it is new, and phase 2's (the student alone) answer the others, which leave no memory. A task is
-# new when no stored task is as similar to it as a cut-off the stream sets itself (MemoryBank.stream_cutoffs).
-name: q3a_on_demand
-benchmark: ddxplus
-on_demand: true
-phase1: {actors: [teacher, student], judge: teacher, extractor: student, learn: true}
-phase2: {actors: [student], learn: false}
-memory: true

@@ -4,7 +4,6 @@
 .env
 results/
 .cache/
-*.sqlite
 slurm-*.out
 __pycache__/
 .venv/

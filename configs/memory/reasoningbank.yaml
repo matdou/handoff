@@ -2,5 +2,4 @@
 name: reasoningbank
 embedder: embedder_qwen  # embeds task texts for retrieval (a configs/models/ entry)
 top_k: 1  # past tasks whose memory items are retrieved for each task, as in ReasoningBank
-batch_size: 16  # tasks that run together and share one memory snapshot; 1 = strictly sequential, as in ReasoningBank
 max_tokens: 16384  # output cap for the judge and the extractor, thinking included; leaves room for their prompt in a 32k context

@@ -1,8 +1,0 @@
-# The teacher on demand, with Q3b's roles (reverse shadow): see q3a_on_demand. On a new task the student answers, and
-# the teacher judges the answer and writes the memory items.
-name: q3b_on_demand
-benchmark: ddxplus
-on_demand: true
-phase1: {actors: [student], judge: teacher, extractor: teacher, learn: true}
-phase2: {actors: [student], learn: false}
-memory: true

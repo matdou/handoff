@@ -1,33 +1,41 @@
+import asyncio
+
 import numpy as np
-import pytest
 
-from handoff.memory import MemoryBank, split
-
-
-def test_split_divides_numbers_into_a_low_and_a_high_group():
-    assert split([0.2, 0.9, 0.3, 0.92, 0.25]) == pytest.approx(0.6)  # halfway between the groups' nearest members
-    # The widest gap is below 0.95, but one far-off number is not a group: the sizes of the two groups count.
-    assert split([0.1, 0.12, 0.14, 0.5, 0.52, 0.54, 0.95]) == pytest.approx(0.32)
-    assert split([0.7, 0.7]) == split([0.7]) == split([]) == float("inf")  # one group: every number is low
+from handoff.memory import MemoryBank
 
 
-class Kinds:
-    """Tasks of one kind are near-copies of each other (similarity 0.98); tasks of different kinds share nothing."""
+class StubEmbedder:
+    def __init__(self, vectors):
+        self.vectors = np.array(vectors, dtype=float)
 
     def embed(self, texts, instruction=None):
-        vectors = np.zeros((len(texts), 8))
-        for i, kind in enumerate(texts):
-            vectors[i, int(kind)] = 0.98 ** 0.5
-            vectors[i, 4 + i % 4] = 0.02 ** 0.5
-        return vectors
+        return self.vectors
 
 
-def test_the_stream_sets_the_cutoff_between_first_tasks_and_repeats():
-    kinds = list("0101" "0122" "3210" "3333")
-    cutoffs = MemoryBank(Kinds(), kinds, "medical", top_k=1).stream_cutoffs(batch_size=4)
-    assert np.isinf(cutoffs[:4]).all()  # nothing came before the first batch: every task is new
-    # Second batch: kinds 0 and 1 came before (0.98 or 1.0 similar), kind 2 did not (0.0 or 0.02).
-    assert (cutoffs[4:8] == cutoffs[4]).all() and 0.02 < cutoffs[4] < 0.98
-    assert (cutoffs[8:] > 0.02).all() and (cutoffs[8:] < 0.98).all()
-    # A batch's cut-off only reads the tasks up to its end.
-    assert np.array_equal(MemoryBank(Kinds(), kinds[:8], "medical", top_k=1).stream_cutoffs(batch_size=4), cutoffs[:8])
+def test_memory_bank_retrieves_most_similar_earlier_tasks():
+    bank = MemoryBank(StubEmbedder([[1, 0], [0, 1], [1, 0], [0.6, 0.8], [1, 0]]), ["task"] * 5, "mathematics", top_k=2)
+    bank.add(0, ["a"])
+    bank.add(1, ["b"])
+    bank.add(2, ["c"])
+    bank.add(3, [])  # nothing learned, so never retrieved
+    assert asyncio.run(bank.retrieve(4)) == [0, 2]  # a tie goes to the earlier task
+    assert asyncio.run(bank.retrieve(3)) == [1, 0]
+    assert asyncio.run(bank.retrieve(2)) == [0, 1]
+    assert asyncio.run(bank.retrieve(0)) == []
+
+
+def test_memory_bank_waits_for_the_earlier_tasks_it_would_retrieve_from():
+    """Tasks run at once. A task waits for a more similar earlier task that is still running, whose items it would
+    read, and not for a less similar one: it retrieves what running one task at a time would."""
+    async def scenario(items_of_1):
+        bank = MemoryBank(StubEmbedder([[1, 0], [0.6, 0.8], [0, 1], [0.8, 0.6]]), ["task"] * 4, "mathematics", top_k=1)
+        bank.add(0, ["a"])
+        waiting = asyncio.ensure_future(bank.retrieve(3))  # task 1 is its most similar earlier task: still running
+        await asyncio.sleep(0)
+        assert not waiting.done()
+        bank.add(1, items_of_1)
+        return await waiting  # task 2 never finished: it is the least similar, so nothing waits for it
+
+    assert asyncio.run(scenario(["b"])) == [1]
+    assert asyncio.run(scenario([])) == [0]  # task 1 left nothing: the next most similar task that did

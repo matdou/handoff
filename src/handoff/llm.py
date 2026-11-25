@@ -1,12 +1,11 @@
 """Clients for the models in configs/models/. Every ReasoningBank component (actor, judge, extractor) calls its model
 through `LLM.chat`, so any component can run on any model. The model config's `backend` picks where it runs:
 
-- vllm:   a server started by infra/slurm/serve_and_run.sbatch in the same job (see vllm_url)
-- gemini: the Gemini API (OpenAI-compatible endpoint), key from $GEMINI_API_KEY
+- vllm:   a server started by infra/slurm/serve_and_run.sbatch in the same job (see vllm_url): the paper's models
 - vertex: Gemini on Agent Platform (Vertex AI, OpenAI-compatible endpoint), signed in with Application Default Credentials
+          (see vertex_auth); $GOOGLE_CLOUD_PROJECT can also go in a git-ignored .env file at the repo root
 
-API keys (and $GOOGLE_CLOUD_PROJECT) can also go in a git-ignored .env file at the repo root (see .env.example).
-Variables already set in the environment win over .env.
+The embedder runs in the run's own process.
 """
 
 import os
@@ -21,24 +20,7 @@ from openai import AsyncOpenAI
 from handoff.config import ModelConfig
 
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
-
-
-@dataclass
-class Backend:
-    base_url: str | None  # None: the job's vLLM server for the model (see vllm_url); {project}: see vertex_auth
-    key_env: str | None  # env var holding the API key; None: no key needed
-    max_retries: int  # retries on 429/5xx, with the client's exponential backoff
-    seed: bool  # whether the API accepts a sampling seed (Gemini's OpenAI endpoint rejects it with a 400)
-
-
-BACKENDS = {
-    "vllm": Backend(base_url=None, key_env=None, max_retries=2, seed=True),
-    "gemini": Backend(base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-                      key_env="GEMINI_API_KEY", max_retries=8, seed=False),
-    # Signs in with Application Default Credentials instead of a key (see vertex_auth).
-    "vertex": Backend(base_url="https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/endpoints/openapi",
-                      key_env=None, max_retries=8, seed=True),
-}
+VERTEX_URL = "https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/endpoints/openapi"
 EMPTY_REPLY_TRIES = 3  # requests per call while the reply has no message (see LLM.chat)
 
 
@@ -63,7 +45,7 @@ def vllm_url(model: ModelConfig) -> str:
     urls = dict(entry.split("=", 1) for entry in os.environ.get("HANDOFF_VLLM_URLS", "").split())
     if model.model_id not in urls:
         raise SystemExit(f"{model.name}: no vLLM server for {model.model_id} in this job. "
-                         "Give its config to serve_and_run.sbatch (several models: student_gemma,teacher_proxy).")
+                         "Give its config to serve_and_run.sbatch (several models: student_gemma_think,teacher_proxy).")
     return urls[model.model_id]
 
 
@@ -96,20 +78,6 @@ def vertex_auth():
     return project, headers, token
 
 
-def make_client(model: ModelConfig) -> AsyncOpenAI:
-    load_dotenv(ENV_FILE, override=False)
-    backend = BACKENDS[model.backend]
-    if model.backend == "vertex":
-        project, headers, token = vertex_auth()
-        return AsyncOpenAI(base_url=backend.base_url.format(project=project), api_key=token, timeout=3600,
-                           max_retries=backend.max_retries, default_headers=headers)
-    base_url = backend.base_url or vllm_url(model)
-    if backend.key_env and not os.environ.get(backend.key_env):
-        raise SystemExit(f"{model.name} uses backend {model.backend}: set ${backend.key_env}")
-    api_key = os.environ[backend.key_env] if backend.key_env else "EMPTY"
-    return AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=3600, max_retries=backend.max_retries)
-
-
 @dataclass
 class LLM:
     """A model config with its client."""
@@ -119,17 +87,16 @@ class LLM:
 
     async def chat(self, messages: list[dict], seed: int, max_tokens: int | None = None) -> Response:
         """`max_tokens` replaces the model's own output cap for this call."""
-        backend = BACKENDS[self.model.backend]
         start = time.time()
-        # Agent Platform sometimes answers with a choice that has no message (an empty candidate). Ask again, with
-        # another seed (the same one could give the same empty reply); if it stays empty, the reply is empty text, so
-        # that task fails instead of the run.
+        # Agent Platform (Google's endpoint for Gemini) sometimes answers with a choice that has no message (an empty
+        # candidate). Ask again, with another seed (the same one could give the same empty reply); if it stays empty,
+        # the reply is empty text, so that task fails instead of the run. A vLLM reply has a message: one request.
         for attempt in range(EMPTY_REPLY_TRIES):
             r = await self.client.chat.completions.create(
                 model=self.model.model_id,  # vLLM registers the weights under their HF id, so all their configs share a server
                 messages=messages,
                 max_tokens=max_tokens or self.model.max_tokens,
-                **({"seed": seed + attempt} if backend.seed else {}),
+                seed=seed + attempt,
                 extra_body=self.model.sampling,
             )
             if r.choices and r.choices[0].message is not None:
@@ -159,7 +126,12 @@ class LLM:
 
 def make_llm(model: ModelConfig) -> LLM:
     """Where a config becomes a client: the backend in the config decides which API it calls."""
-    return LLM(model, make_client(model))
+    if model.backend == "vertex":
+        load_dotenv(ENV_FILE, override=False)  # variables already set in the environment win over .env
+        project, headers, token = vertex_auth()
+        return LLM(model, AsyncOpenAI(base_url=VERTEX_URL.format(project=project), api_key=token, timeout=3600,
+                                      max_retries=8, default_headers=headers))
+    return LLM(model, AsyncOpenAI(base_url=vllm_url(model), api_key="EMPTY", timeout=3600, max_retries=2))
 
 
 class Embedder:
@@ -174,3 +146,4 @@ class Embedder:
         """One unit-length row per text. `instruction` marks the texts as search queries for that purpose."""
         prompt = f"Instruct: {instruction}\nQuery:" if instruction else None  # Qwen3-Embedding's query format
         return self.encoder.encode(texts, prompt=prompt, normalize_embeddings=True)
+

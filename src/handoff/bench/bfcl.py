@@ -31,7 +31,7 @@ DATA = importlib.resources.files("bfcl_eval") / "data"
 DOMAIN = "function calling"
 
 # BFCL caches each simulated API instance under (name, task id). A fresh name per solve/grade call
-# keeps two attempts at the same task (e.g. MaTTS samples) from sharing state.
+# keeps two attempts at the same task (the teacher's and the student's, in shadow mode) from sharing state.
 _fresh = itertools.count()
 
 # bfcl_eval's post_tweet defaults `tags` and `mentions` to lists shared by every call, and mention() extends a tweet's

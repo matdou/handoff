@@ -1,16 +1,15 @@
 """Load and validate the YAML configs under configs/."""
 
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, PositiveInt, model_validator
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 Role = Literal["teacher", "student"]
-Backend = Literal["vllm", "gemini", "vertex"]  # see handoff.llm.BACKENDS
-Fraction = Annotated[float, Field(gt=0, lt=1)]
+Backend = Literal["vllm", "vertex"]  # see handoff.llm.make_llm
 
 
 class Strict(BaseModel):
@@ -41,20 +40,19 @@ class BenchmarkConfig(Strict):
     subset: str | None = None
     split: str
     n_items: int
-    databases: str | None = None  # HF repo with the SQLite files (Spider)
-    databases_revision: str | None = None
 
 
 class MemoryConfig(Strict):
     name: str
     embedder: str
     top_k: PositiveInt
-    batch_size: PositiveInt
     max_tokens: PositiveInt
 
 
 class PhaseConfig(Strict):
-    actors: list[Role]  # the first one's answer is the one counted; in shadow mode the student also attempts each task
+    # The first actor's answer is the one counted. Two actors is shadow mode: the teacher answers, and the student also
+    # attempts the task.
+    actors: list[Role]
     judge: Role | None = None
     extractor: Role | None = None
     learn: bool
@@ -72,22 +70,12 @@ class PhaseConfig(Strict):
 
 class ConditionConfig(Strict):
     name: str
-    benchmark: str
-    handoff_at: Fraction | None = None  # where phase 2 starts, as a fraction of the stream (0.5: the second half)
-    # Without a handoff, the two phases share the whole stream: phase 1's roles work on some tasks, phase 2's on the others.
-    on_demand: bool = False  # phase 1 gets the new tasks: no stored task is as similar as a cut-off the stream sets itself
-    at_random: dict[str, list[Fraction]] | None = None  # phase 1 gets tasks drawn at random: this share, by benchmark and seed
     phase1: PhaseConfig
-    phase2: PhaseConfig | None = None
     memory: bool = False
 
     @model_validator(mode="after")
     def _check(self):
-        if (self.handoff_at is not None) + self.on_demand + (self.at_random is not None) != (self.phase2 is not None):
-            raise ValueError("phase2 needs one of handoff_at, on_demand and at_random, and each of them needs phase2")
-        if self.on_demand and not self.memory:
-            raise ValueError("on_demand: true needs memory: true")
-        if (self.phase1.learn or (self.phase2 and self.phase2.learn)) and not self.memory:
+        if self.phase1.learn and not self.memory:
             raise ValueError("learn: true needs memory: true")
         return self
 

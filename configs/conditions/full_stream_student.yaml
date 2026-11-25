@@ -1,4 +1,5 @@
+# ReasoningBank with the student in every role: it answers each task with the memory items of the closest earlier
+# task, judges its own answer and writes new memory items from it.
 name: full_stream_student
-benchmark: math500
 phase1: {actors: [student], judge: student, extractor: student, learn: true}
 memory: true

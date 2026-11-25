@@ -3,10 +3,10 @@
 #
 # Usage (from the repo root, after `source infra/env.sh`):
 #   sbatch infra/slurm/serve_and_run.sbatch <model_config>[,<model_config>...] [command...]
-# Each server gets its own GPU, so ask for one per model, e.g. for the student and a vLLM-served teacher:
-#   sbatch --gres=gpu:A6000:2 infra/slurm/serve_and_run.sbatch student_gemma,teacher_proxy [command...]
-# A server registers its weights under their HF id, so every config of those weights (e.g. thinking on or off) can
-# use it. The command finds the servers in $HANDOFF_VLLM_URLS ("<model_id>=<url> ...", read by handoff.llm).
+# Each server gets its own GPU, so ask for one per model, e.g. for the student and the teacher:
+#   sbatch --gres=gpu:A6000:2 infra/slurm/serve_and_run.sbatch student_gemma_think,teacher_proxy [command...]
+# A server registers its weights under their HF id, so every config of those weights can use it. The command finds
+# the servers in $HANDOFF_VLLM_URLS ("<model_id>=<url> ...", read by handoff.llm).
 # Without a command, a smoke test runs.
 #SBATCH -J handoff
 #SBATCH --gres=gpu:A6000:1

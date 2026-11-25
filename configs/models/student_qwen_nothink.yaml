@@ -1,8 +1,0 @@
-# Qwen with thinking off (default is on).
-name: student_qwen_nothink
-model_id: Qwen/Qwen3.5-9B
-revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
-max_model_len: 32768
-reasoning_parser: qwen3
-max_tokens: 16384
-sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 1.5, chat_template_kwargs: {enable_thinking: false}}  # model card, non-thinking reasoning

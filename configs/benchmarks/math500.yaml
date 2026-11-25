@@ -1,4 +1,0 @@
-name: math500
-dataset: HuggingFaceH4/MATH-500
-split: test
-n_items: 500

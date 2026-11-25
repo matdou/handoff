@@ -1,6 +1,0 @@
-name: q2_continue
-benchmark: math500
-handoff_at: 0.5
-phase1: {actors: [teacher], judge: teacher, extractor: teacher, learn: true}
-phase2: {actors: [student], judge: student, extractor: student, learn: true}
-memory: true

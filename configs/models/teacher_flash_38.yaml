@@ -1,5 +1,0 @@
-# Teacher: Gemini 3.8 Flash through the Gemini API (needs $GEMINI_API_KEY).
-name: teacher_flash_38
-model_id: gemini-3.8-flash
-backend: gemini
-max_tokens: 30000  # same cap as the thinking students

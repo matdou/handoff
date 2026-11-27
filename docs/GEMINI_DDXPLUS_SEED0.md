@@ -10,7 +10,7 @@ The handoff is at 50%, so as in the paper's Table 1, every score below is the **
 
 ## Results (Nov 2026)
 
-Status on Nov 26: all 8 Gemini runs have finished, every task with no failed request. Error bars, judging and token numbers below cover the runs finished on Nov 25; the Gemma 4 31B runs (Q1, Q3a, Q3b) are in the tables above and the scores by half. The first try at them was hit by Gemini's rate limit and restarted (see [Lessons for the next seeds](#lessons-for-the-next-seeds)).
+Status on Nov 26: all 8 Gemini runs have finished, every task with no failed request. Error bars and judging numbers below cover the runs finished on Nov 25; the Gemma 4 31B runs (Q1, Q3a, Q3b) are in the tables above, the scores by half and the token table. The first try at them was hit by Gemini's rate limit and restarted (see [Lessons for the next seeds](#lessons-for-the-next-seeds)).
 
 ### 1. Teacher baselines: Gemini 3.8 Flash
 
@@ -120,7 +120,10 @@ Gemini's verdicts match the grader 6–7 points more often than Gemma 4 31B's, a
 | `q1_frozen` → Gemma 4 E4B | 1,803,664 | 944,810 | 50.0% | $4.90 |
 | `q3a_shadow` → Gemma 4 E4B | 1,730,541 | 1,016,328 | 49.9% | $5.11 |
 | `q3b_reverse_shadow` → Gemma 4 E4B | 1,228,596 | 724,714 | 35.5% | $3.64 |
-| **Total, finished runs** | | | | **$27.11** |
+| `q1_frozen` → Gemma 4 31B | 1,804,402 | 936,418 | 49.8% | $4.86 |
+| `q3a_shadow` → Gemma 4 31B | 1,676,454 | 962,234 | 48.0% | $4.87 |
+| `q3b_reverse_shadow` → Gemma 4 31B | 1,228,164 | 733,522 | 35.7% | $3.67 |
+| **Total** | | | | **$40.51** |
 
 The teacher-token shares match the paper's (Q1 50.0%, Q3a 51.1%, Q3b 35.4%). Cost is at $0.75 per 1M input and $3.75 per 1M output tokens. It counts the calls the rows record: it leaves out requests that were asked again or failed, and counts no discount for cached input, so the bill can differ by a few dollars.
 
@@ -161,7 +164,7 @@ The teacher-token shares match the paper's (Q1 50.0%, Q3a 51.1%, Q3b 35.4%). Cos
 
 With only DDXPlus jobs, two at a time, there were no failed requests.
 
-**Why it matters.** A task whose answer request fails is counted wrong. In a run with memory, a task whose judge or extractor request fails adds nothing to the memory, so every later task learns from a memory with gaps. Resuming reruns the failed tasks, but not the tasks that already ran with the gaps. Rejected requests are not billed.
+**Why it matters.** A task whose answer request fails is counted wrong. In a run with memory, a task whose judge or extractor request fails adds nothing to the memory, so every later task learns from a memory with gaps. Resuming reruns the failed tasks, but not the tasks that already ran with the gaps. Rejected requests are not billed, but the calls a task made before one was rejected are, and no row records them: a BFCL task makes about 10 calls in a row. By Nov 27 the November bill was about $86 above what all rows record (damaged runs included), most of it likely from this incident.
 
 **What to do.**
 - **At most 3 Gemini jobs at once.** Chain the rest with `--dependency=afterany:<previous job>`, so each one starts when the one before it ends.
@@ -209,4 +212,4 @@ for C in q1_frozen q3a_shadow q3b_reverse_shadow; do
 done
 ```
 
-For a new seed, change `S`, and add a chain for the DDXPlus runs that seed 0 ran first (`no_memory_teacher`, `full_stream_teacher`, and Q1, Q3a and Q3b with `student_gemma_think`, at `--concurrency 8`), keeping three chains in all. If a job hits its time limit, submit the same line again: it resumes where it stopped.
+For a new seed, change `S`, and add a chain for the DDXPlus runs that seed 0 ran first (`no_memory_teacher`, `full_stream_teacher`, and Q1, Q3a and Q3b with `student_gemma_think`, at `--concurrency 8`), keeping three chains in all. If a job hits its time limit, submit the same line again: it resumes where it stopped. BFCL runs with a student take 7–13h, so for runs left overnight, queue that line in advance with `--dependency=afterany:<job>`: if the job finished, the follow-up finds nothing to run and ends once vLLM has loaded.

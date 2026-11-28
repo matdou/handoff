@@ -32,7 +32,7 @@ With memory minus without: +0.8 ± 1.5. Memory does not change Gemini's own scor
 
 | Run | 2nd half |
 |---|---|
-| No memory | — |
+| No memory (`no_memory_teacher`) | 72.0 |
 | With memory (`full_stream_teacher`, from the paper's runs) | 74.6 |
 
 ### 4. Teacher: Gemma 4 31B → Student: Gemma 4 E4B (the paper's runs)
@@ -89,6 +89,7 @@ With Gemini's memory, Gemma 4 31B scores 4.2–6.2 points above its own memory (
 | `q3b_reverse_shadow` | Gemini → Gemma 4 31B | 80.4 | 79.8 | 80.1 |
 | `no_memory_student` | Gemma 4 E4B | 64.6 | 64.6 | 64.6 |
 | `half_stream_student` | Gemma 4 E4B | 65.9 | 65.6 | 65.8 |
+| `no_memory_teacher` | Gemma 4 31B | 73.0 | 72.0 | 72.5 |
 | `full_stream_teacher` | Gemma 4 31B | 77.2 | 74.6 | 75.9 |
 | `q1_frozen` | Gemma 4 31B → Gemma 4 E4B | 75.7 | 73.1 | 74.4 |
 | `q3a_shadow` | Gemma 4 31B → Gemma 4 E4B | 76.3 | 73.8 | 75.1 |
@@ -145,6 +146,8 @@ The teacher-token shares match the paper's (Q1 50.0%, Q3a 51.1%, Q3b 35.4%). Cos
 | `q1_frozen_teacher_flash_38_vertex_teacher_proxy_ddxplus_seed0` | 14106359 | done (no failed request) |
 | `q3a_shadow_teacher_flash_38_vertex_teacher_proxy_ddxplus_seed0` | 14106360 | done (no failed request, 6h17m) |
 | `q3b_reverse_shadow_teacher_flash_38_vertex_teacher_proxy_ddxplus_seed0` | 14106361 | done (no failed request, 4h46m) |
+| `no_memory_teacher_teacher_proxy_ddxplus_seed0` (Gemma 4 31B, no memory; no Gemini calls) | 14141757 | done (1h53m) |
+| `half_stream_student_teacher_proxy_ddxplus_seed0` (Gemma 4 31B, its own memory frozen at 50%; no Gemini calls) | 14141758 | running |
 
 ## Lessons for the next seeds
 

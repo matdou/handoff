@@ -111,6 +111,8 @@ Submitted as three chains of one job at a time (see [Lessons for the next seeds]
 | `q3b_reverse_shadow_teacher_flash_38_vertex_student_gemma_think_bfcl_seed0` | 14106366, then 14127356 and 14138353 | 14106366 cancelled before it started; 14127356 cancelled at 296 of 800 tasks (0 errors, every row judged and extracted), when the credit ran out; 14138353 resumed it on a new billing account: done (no failed request, 2h34m) |
 | `q1_frozen_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106367, then 14121419 | done (no failed request): 14106367 stopped at the 12h limit with 725 of 800 tasks, 14121419 resumed it (1h14m) |
 | `q3a_shadow_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106368, then 14122406 and 14135987 | 14106368 cancelled before it started; 14122406 stopped at the 12h limit with 592 of 800 tasks; 14135987 resumed it: done (no failed request, 2h49m) |
-| `q3b_reverse_shadow_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106369, then 14141595 | 14106369 cancelled before it started; 14141595 waiting (on the new billing account) |
+| `q3b_reverse_shadow_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106369, then 14141595 | 14106369 cancelled before it started; 14141595 running (on the new billing account) |
+| `no_memory_teacher_teacher_proxy_bfcl_seed0` (Gemma 4 31B, no memory; no Gemini calls) | 14141759 | running |
+| `half_stream_student_teacher_proxy_bfcl_seed0` (Gemma 4 31B, its own memory frozen at 50%; no Gemini calls) | 14141760 | waiting for a GPU |
 
 The first `full_stream_teacher` try (job 14099890) was cancelled after 183 of its 282 tasks failed with 429s. Its rows are in `~/handoff_root/results_damaged/` and are not used.

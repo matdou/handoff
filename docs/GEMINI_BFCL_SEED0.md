@@ -6,7 +6,7 @@ The handoff is at 50%, so as in the paper's Table 1, every score below is the **
 
 ## Results (Nov 2026)
 
-Status on Nov 27: 5 of the 8 Gemini runs have finished (both teacher baselines, both Q1 runs, and Q3a with Gemma 4 E4B), every task with no failed request. Q3a with Gemma 4 31B is running (—): it is past the handoff, so Gemini makes no more calls in it, and its cost is final. The Q3b runs were cancelled before they started, to save the remaining Gemini credit (—).
+Status on Nov 28: 7 of the 8 Gemini runs have finished, every task with no failed request. Q3b with Gemma 4 31B was submitted on Nov 28 (—). Q3b with Gemma 4 E4B was cancelled at 296 of 800 tasks when the credit ran out, and resumed on a new billing account from the same rows, with its memory intact.
 
 ### 1. Teacher baselines: Gemini 3.8 Flash
 
@@ -45,14 +45,14 @@ Memory costs Gemini 5.2 points on BFCL (64.0 against 69.2), where on DDXPlus it 
 |---|---|
 | Q1 | 51.0 |
 | Q3a | 49.5 |
-| Q3b | — |
+| Q3b | 46.0 |
 
 ### 6. Teacher: Gemini 3.8 Flash → Student: Gemma 4 31B
 
 | Run | 2nd half |
 |---|---|
 | Q1 | 65.8 |
-| Q3a | — |
+| Q3a | 64.2 |
 | Q3b | — |
 
 Gemini without memory (69.2) already scores 8.7 points above Gemma 4 31B with its own memory (60.5), so the gap the student can close is larger than on DDXPlus.
@@ -60,6 +60,8 @@ Gemini without memory (69.2) already scores 8.7 points above Gemma 4 31B with it
 - **Gemma 4 E4B gains little from Gemini's memory:** Q1 scores 51.0, 2.2 points above its own memory (48.8) and 0.3 above Q1 with Gemma 4 31B as teacher (50.7). On DDXPlus the same handoff gave +16.0.
 - **Gemma 4 31B gains more:** Q1 scores 65.8, 5.3 points above its own memory (60.5), and 1.8 above Gemini with its own memory (64.0), though still 3.4 below Gemini without memory (69.2).
 - **Q3a does not help Gemma 4 E4B more than Q1:** 49.5, 1.5 below Q1 and 0.7 above its own memory (48.8). On the 1st half, Gemini's own answers in Q3a score 65.0 against 71.8 in Q1: in Q3a the memory they use is extracted by the student.
+- **Q3b scores lowest with Gemma 4 E4B:** 46.0, 2.8 below its own memory (48.8), 0.5 above no memory (45.5), and 3.2 below Q3b with Gemma 4 31B as teacher (49.2). With Gemini, the order is Q1 > Q3a > Q3b, as on DDXPlus.
+- **Q3a with Gemma 4 31B:** 64.2, 1.6 below Q1 and 3.7 above its own memory (60.5).
 - These are differences of single scores on 400 tasks, one seed, without error bars.
 
 ### Every score, by half
@@ -71,8 +73,10 @@ Gemini without memory (69.2) already scores 8.7 points above Gemma 4 31B with it
 | `q1_frozen` | Gemini → Gemma 4 E4B | 71.8 | 51.0 | 61.4 |
 | `q1_frozen` | Gemini → Gemma 4 31B | 70.8 | 65.8 | 68.2 |
 | `q3a_shadow` | Gemini → Gemma 4 E4B | 65.0 | 49.5 | 57.2 |
+| `q3a_shadow` | Gemini → Gemma 4 31B | 70.8 | 64.2 | 67.5 |
+| `q3b_reverse_shadow` | Gemini → Gemma 4 E4B | 45.5 | 46.0 | 45.8 |
 
-On the 1st half, Q1 and Q3a score the teacher's answers (Gemini, with the memory as it grows).
+On the 1st half, Q1 and Q3a score the teacher's answers (Gemini, with the memory as it grows), and Q3b the student's.
 
 ### Teacher tokens and cost
 
@@ -104,9 +108,9 @@ Submitted as three chains of one job at a time (see [Lessons for the next seeds]
 | `full_stream_teacher_teacher_flash_38_vertex_bfcl_seed0` | 14106363 | done (no failed request, 6h29m) |
 | `q1_frozen_teacher_flash_38_vertex_student_gemma_think_bfcl_seed0` | 14106364 | done (no failed request, 10h32m) |
 | `q3a_shadow_teacher_flash_38_vertex_student_gemma_think_bfcl_seed0` | 14106365, then 14122405 | 14106365 cancelled before it started; 14122405 done (no failed request, 6h57m) |
-| `q3b_reverse_shadow_teacher_flash_38_vertex_student_gemma_think_bfcl_seed0` | 14106366 | cancelled before it started |
+| `q3b_reverse_shadow_teacher_flash_38_vertex_student_gemma_think_bfcl_seed0` | 14106366, then 14127356 and 14138353 | 14106366 cancelled before it started; 14127356 cancelled at 296 of 800 tasks (0 errors, every row judged and extracted), when the credit ran out; 14138353 resumed it on a new billing account: done (no failed request, 2h34m) |
 | `q1_frozen_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106367, then 14121419 | done (no failed request): 14106367 stopped at the 12h limit with 725 of 800 tasks, 14121419 resumed it (1h14m) |
-| `q3a_shadow_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106368, then 14122406 | 14106368 cancelled before it started; 14122406 running (419 of 800 tasks after about 10h; resubmit if it hits the 12h limit) |
-| `q3b_reverse_shadow_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106369 | cancelled before it started |
+| `q3a_shadow_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106368, then 14122406 and 14135987 | 14106368 cancelled before it started; 14122406 stopped at the 12h limit with 592 of 800 tasks; 14135987 resumed it: done (no failed request, 2h49m) |
+| `q3b_reverse_shadow_teacher_flash_38_vertex_teacher_proxy_bfcl_seed0` | 14106369, then 14141595 | 14106369 cancelled before it started; 14141595 waiting (on the new billing account) |
 
 The first `full_stream_teacher` try (job 14099890) was cancelled after 183 of its 282 tasks failed with 429s. Its rows are in `~/handoff_root/results_damaged/` and are not used.

@@ -7,7 +7,7 @@
 - **Handoff:** 50%
 - **With memory:** `full_stream_teacher` for a teacher, `half_stream_student` for a student
 
-Before submitting Gemini runs, read [Lessons for the next seeds](GEMINI_DDXPLUS_SEED0.md#lessons-for-the-next-seeds).
+Before submitting Gemini runs, read [Lessons for the next seeds](GEMINI_DDXPLUS_SEED_0.md#lessons-for-the-next-seeds).
 
 ## Results
 

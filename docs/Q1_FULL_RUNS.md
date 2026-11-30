@@ -43,6 +43,14 @@ All 6 runs finished every task (DDXPlus 1764 rows, BFCL 800), with no failed req
 | BFCL | 1 | 62.7 | 48.2 | 66.5 |
 | BFCL | 2 | 63.2 | 46.0 | 67.8 |
 | **BFCL** | **mean** | **62.4 ± 1.0** | **48.3 ± 2.4** | **67.9** |
+| MATH-500 | 0 | 98.8 | 92.8 | 99.2 |
+| MATH-500 | 1 | 98.8 | 91.6 | 98.8 |
+| MATH-500 | 2 | 97.6 | 94.0 | 98.8 |
+| **MATH-500** | **mean** | **98.4 ± 0.7** | **92.8 ± 1.2** | **98.9** |
+| Spider | 0 | 82.0 | 77.0 | 80.7 |
+| Spider | 1 | 81.7 | 77.1 | 81.7 |
+| Spider | 2 | 82.8 | 76.4 | 81.6 |
+| **Spider** | **mean** | **82.2 ± 0.6** | **76.8 ± 0.4** | **81.3** |
 
 Accuracy in %, mean ± sample std over seeds. Judge agreement is how often the teacher's judge matches the grader on the first half.
 
@@ -52,6 +60,8 @@ Student on the second half, compared with the same student without the teacher (
 |---|---|---|---|
 | DDXPlus | 65.0 ± 1.1 | 66.9 ± 3.2 | **73.0 ± 1.1** (+8.0 / +6.1) |
 | BFCL | 44.8 ± 0.7 | 46.3 ± 2.2 | **48.3 ± 2.4** (+3.5 / +2.0) |
+| MATH-500 | 93.5 ± 1.7 | 91.9 ± 1.2 | **92.8 ± 1.2** (−0.7 / +0.9) |
+| Spider | 76.9 ± 0.6 | 76.3 ± 1.1 | **76.8 ± 0.4** (−0.1 / +0.5) |
 
 - **DDXPlus:** the handoff clearly helps. The student gains 8 points over no memory and 6 over its own memory, well beyond the seed spread.
 - **BFCL:** a smaller gain. +3.5 over no memory, but only +2.0 over its own memory, within the seed spread. The student stays far below the teacher (48 vs 62).

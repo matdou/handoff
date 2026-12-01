@@ -42,11 +42,19 @@ class BenchmarkConfig(Strict):
     n_items: int
 
 
+class TriggerConfig(Strict):
+    """On demand, a task is new unless a reranker, shown the task and its closest stored task, says yes to this."""
+
+    reranker: str  # a configs/models/ entry
+    instruction: str
+
+
 class MemoryConfig(Strict):
     name: str
     embedder: str
     top_k: PositiveInt
     max_tokens: PositiveInt
+    trigger: TriggerConfig
 
 
 class PhaseConfig(Strict):
@@ -70,13 +78,21 @@ class PhaseConfig(Strict):
 
 class ConditionConfig(Strict):
     name: str
+    # With a phase 2, the two phases share the stream: phase 1's roles work on some tasks, and phase 2's answer the
+    # others, which leave no memory. On demand, phase 1 gets the new tasks (the memory's trigger decides which are new).
+    on_demand: bool = False
     phase1: PhaseConfig
+    phase2: PhaseConfig | None = None
     memory: bool = False
 
     @model_validator(mode="after")
     def _check(self):
-        if self.phase1.learn and not self.memory:
-            raise ValueError("learn: true needs memory: true")
+        if self.on_demand != (self.phase2 is not None):
+            raise ValueError("phase2 needs on_demand: true, and on_demand: true needs phase2")
+        if self.phase2 and self.phase2.learn:
+            raise ValueError("phase2 is for the tasks that leave no memory: learn: false")
+        if (self.on_demand or self.phase1.learn) and not self.memory:
+            raise ValueError("on_demand: true and learn: true need memory: true")
         return self
 
 

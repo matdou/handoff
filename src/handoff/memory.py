@@ -30,6 +30,10 @@ class MemoryBank:
             self.items[idx] = items
         self.settled[idx].set()
 
+    def similarity(self, idx: int, source: int) -> float:
+        """How similar past task `source` is to task idx: the score retrieve ranks by."""
+        return float(self.similarities[idx, source])
+
     async def retrieve(self, idx: int) -> list[int]:
         """Stream positions of the top_k earlier tasks most similar to task idx, among those that left memory items.
         Tasks run at once, so an earlier task may not be done yet. This waits for each earlier task, most similar

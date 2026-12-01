@@ -3,3 +3,8 @@ name: reasoningbank
 embedder: embedder_qwen  # embeds task texts for retrieval (a configs/models/ entry)
 top_k: 1  # past tasks whose memory items are retrieved for each task, as in ReasoningBank
 max_tokens: 16384  # output cap for the judge and the extractor, thinking included; leaves room for their prompt in a 32k context
+# On demand, a task is new (phase 1's roles work on it) unless the reranker, shown the task (Query) and its closest
+# stored task (Document), says yes.
+trigger:
+  reranker: reranker_qwen
+  instruction: "Suppose a student has solved the Document and noted what it learned. Judge whether those learnings would apply directly to solving the Query"

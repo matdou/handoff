@@ -14,7 +14,9 @@ from handoff.config import MemoryConfig, ModelConfig, load
 from handoff.llm import Response
 
 ITEM = "# Memory Item 1\n## Title Re-read\n## Description Always.\n## Content Re-read the findings before answering."
+NOTE = "Re-read the findings before answering."
 STUDENT, TEACHER = "student_gemma_think", "teacher_proxy"
+METHOD = "q3a_on_demand"
 
 
 @dataclass
@@ -45,10 +47,35 @@ class FakeEmbedder:
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
 
 
+class TypeEmbedder:
+    """One axis per diagnosis: a patient is as similar as can be to any patient with the same diagnosis, and not at
+    all to the others."""
+
+    def __init__(self, gold_by_profile: dict):
+        self.gold_by_profile = gold_by_profile
+        self.axis = {gold: i for i, gold in enumerate(sorted(set(gold_by_profile.values())))}
+
+    def embed(self, texts, instruction=None):
+        return np.eye(len(self.axis))[[self.axis[self.gold_by_profile[t]] for t in texts]]
+
+
+class FakeReranker:
+    """Says yes (the learnings apply) when the stored task has the arriving task's diagnosis, and no otherwise."""
+
+    def __init__(self, gold_by_profile: dict):
+        self.gold_by_profile = gold_by_profile
+        self.instructions = set()
+
+    def yes_probability(self, instruction, query, document):
+        self.instructions.add(instruction)
+        return 0.9 if self.gold_by_profile[query] == self.gold_by_profile[document] else 0.1
+
+
 def use_fakes(monkeypatch) -> FakeLLM:
     llm = FakeLLM(None, {t.prompt: t.gold for t in run.BENCHMARKS["ddxplus"].load()}, [])
     monkeypatch.setattr(run, "make_llm", lambda model: replace(llm, model=model))
     monkeypatch.setattr(run, "Embedder", lambda model: FakeEmbedder())
+    monkeypatch.setattr(run, "Reranker", lambda model: FakeReranker(llm.gold_by_profile))
     return llm
 
 
@@ -105,19 +132,88 @@ def test_reasoningbank_run_learns_from_every_earlier_task_and_resumes(tmp_path, 
     assert [r["memory_from"] for r in read(out_dir)] == [r["memory_from"] for r in rows]
 
 
-def test_bfcl_conversations_run_like_any_task(tmp_path, monkeypatch):
-    """On BFCL a task is a multi-turn conversation: the row keeps it instead of a prompt, and the memory items go
-    into its system prompt."""
+def test_the_teacher_works_on_the_new_tasks(tmp_path, monkeypatch, capsys):
+    """The method. A task is new unless the reranker says yes about it and its closest stored task. Here a task is as
+    similar as can be to the tasks of its diagnosis, and the reranker says yes when the two share the diagnosis: the
+    first task of each diagnosis is new, from the start of the stream. On a new task both models attempt it with the
+    notes, the teacher judges both answers and the student's extractor reads both. The student answers the others alone with the notes of their diagnosis, and they leave none. The row
+    keeps what the reranker read and said, and a run that resumes decides the same."""
     monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
-    command(monkeypatch, "full_stream_student", "--limit", "24", benchmark="bfcl")
+    command(monkeypatch, METHOD, "--limit", "120")
+    answer, calls = FakeLLM.chat, []
+
+    async def recorded_chat(self, messages, seed, max_tokens=None):
+        calls.append((self.model.name, messages))
+        return await answer(self, messages, seed, max_tokens)
+
+    monkeypatch.setattr(FakeLLM, "chat", recorded_chat)
     llm = use_fakes(monkeypatch)
+    reranker = FakeReranker(llm.gold_by_profile)
+    monkeypatch.setattr(run, "Reranker", lambda model: reranker)
+    monkeypatch.setattr(run, "Embedder", lambda model: TypeEmbedder(llm.gold_by_profile))
     asyncio.run(run.main())
 
-    rows = read(tmp_path / f"full_stream_student_{STUDENT}_bfcl_seed0_limit24")
-    assert [r["idx"] for r in rows] == list(range(24))
+    out_dir = tmp_path / f"{METHOD}_{TEACHER}_{STUDENT}_ddxplus_seed0_limit120"
+    rows = read(out_dir)
+    golds = [r["gold"] for r in rows]
+    new = [gold not in golds[:i] for i, gold in enumerate(golds)]
+    assert [r["new"] for r in rows] == new and any(new[60:]) and not all(new[60:])
+    assert rows[0]["trigger"] == {"source": None, "similarity": None, "p_yes": None}
+    for r in rows:
+        prompt = "\n\n".join(m["content"] for m in r["prompt"])
+        if r["idx"]:
+            source = r["trigger"]["source"]
+            assert r["memory_from"] == [source] and rows[source]["new"]
+            assert r["trigger"]["p_yes"] == (0.9 if rows[source]["gold"] == r["gold"] else 0.1)
+            assert r["trigger"]["similarity"] == (1.0 if rows[source]["gold"] == r["gold"] else 0.0)
+        if r["new"]:
+            assert r["actor_model"] == TEACHER and (NOTE in prompt) == bool(r["memory_from"])  # the counted answer: the teacher's
+            assert r["shadow"]["actor_model"] == STUDENT and "correct" in r["shadow"]
+            assert r["judge"]["model"] == r["shadow"]["judge"]["model"] == TEACHER
+            assert r["extractor"]["model"] == STUDENT and r["extractor"]["items"] == [ITEM]
+            if r["memory_from"]:  # the student's own attempt reads the notes
+                profile = next(p for p in llm.gold_by_profile if p in prompt)
+                assert any(profile in p and NOTE in p for p in llm.prompts)
+        else:
+            assert r["actor_model"] == STUDENT and "shadow" not in r and NOTE in prompt
+            assert r["judge"] is None and r["extractor"] is None
+    extractions = [(name, m) for name, m in calls if "# Memory Item i" in m[0]["content"]]
+    assert len(extractions) == sum(new) and all(name == STUDENT for name, _ in extractions)
+    assert all("**Your trajectory:**" in m[1]["content"] and "**The stronger agent's trajectory:**" in m[1]["content"]
+               for _, m in extractions)
+    assert sum("Status:" in m[0]["content"] for _, m in calls) == 2 * sum(new)
+    setup = json.loads((out_dir / "run.json").read_text())
+    assert setup["condition"]["on_demand"] is True and reranker.instructions == {setup["memory"]["trigger"]["instruction"]}
+    out = capsys.readouterr().out
+    assert f"on demand: {sum(new)} of 120 tasks were new" in out
+    assert f"shadow ({STUDENT}): accuracy" in out and "judge on the shadow's answers agrees" in out
+
+    (out_dir / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[:40]))
+    asyncio.run(run.main())
+    fields = lambda r: (r["new"], r["trigger"], r["memory_from"])
+    assert [fields(r) for r in read(out_dir)] == [fields(r) for r in rows]
+
+
+def test_bfcl_conversations_run_like_any_task(tmp_path, monkeypatch):
+    """On BFCL a task is a multi-turn conversation: the row keeps it instead of a prompt, and the memory items go
+    into its system prompt. Here the reranker calls about half of the tasks new."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    command(monkeypatch, METHOD, "--limit", "24", benchmark="bfcl")
+    llm = use_fakes(monkeypatch)
+
+    class Half:  # says yes about half of the tasks, whatever is stored
+        def yes_probability(self, instruction, query, document):
+            return zlib.crc32(query.encode()) % 2
+
+    monkeypatch.setattr(run, "Reranker", lambda model: Half())
+    asyncio.run(run.main())
+
+    rows = read(tmp_path / f"{METHOD}_{TEACHER}_{STUDENT}_bfcl_seed0_limit24")
+    assert [r["idx"] for r in rows] == list(range(24)) and 2 < sum(r["new"] for r in rows) < 22
     for r in rows:
         assert r["prompt"] is None and r["transcript"].startswith("user: ") and r["texts"]
-        assert r["actor_model"] == STUDENT and r["extractor"]["items"] == [ITEM]
+        assert r["actor_model"] == (TEACHER if r["new"] else STUDENT) and ("shadow" in r) == r["new"]
+        assert (r["extractor"] is not None) == r["new"]
     assert any(ITEM in prompt for prompt in llm.prompts)
 
 
@@ -161,6 +257,7 @@ def test_resume_refuses_rows_from_other_settings(tmp_path, monkeypatch):
 @pytest.mark.parametrize("argv, reason", [
     (["--condition", "no_memory_student"], "needs --student"),
     (["--condition", "no_memory_teacher", "--student", STUDENT], "needs --teacher"),
+    (["--condition", METHOD, "--student", STUDENT], "needs --teacher"),
 ])
 def test_unsupported_runs_exit_before_starting(argv, reason, tmp_path, monkeypatch):
     monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
@@ -232,15 +329,16 @@ def test_saved_embeddings_are_read_instead_of_loading_the_embedder(tmp_path, mon
     with pytest.raises(SystemExit, match="handoff.embed"):
         asyncio.run(run.main())
     with pytest.raises(SystemExit, match="was made with"):
-        run.SavedEmbedder(tmp_path / "embeddings" / "ddxplus_embedder_qwen.npz", load(ModelConfig, "models", "teacher_proxy"))
+        run.SavedEmbedder(tmp_path / "embeddings" / "ddxplus_embedder_qwen.npz", load(ModelConfig, "models", "reranker_qwen"))
 
 
-def test_tasks_running_at_once_read_what_one_task_at_a_time_would(tmp_path, monkeypatch):
+@pytest.mark.parametrize("condition", ["full_stream_student", METHOD])
+def test_tasks_running_at_once_read_what_one_task_at_a_time_would(condition, tmp_path, monkeypatch):
     """Requests take different times, so tasks finish out of order, and one task in four leaves no memory item.
     Every task still retrieves from the most similar earlier task that left items, as if the stream ran one task at
-    a time. A run that resumes reads the same."""
+    a time, and on demand the reranker reads that task. A run that resumes reads the same."""
     monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
-    command(monkeypatch, "full_stream_student", "--limit", "120")
+    command(monkeypatch, condition, "--limit", "120")
     answer = FakeLLM.chat
 
     async def slow_chat(self, messages, seed, max_tokens=None):
@@ -252,12 +350,13 @@ def test_tasks_running_at_once_read_what_one_task_at_a_time_would(tmp_path, monk
         return response
 
     monkeypatch.setattr(FakeLLM, "chat", slow_chat)
-    use_fakes(monkeypatch)
-    embedder = FakeEmbedder()
+    llm = use_fakes(monkeypatch)
+    embedder = TypeEmbedder(llm.gold_by_profile) if condition == METHOD else FakeEmbedder()
     monkeypatch.setattr(run, "Embedder", lambda model: embedder)
     asyncio.run(run.main())
 
-    items = tmp_path / f"full_stream_student_{STUDENT}_ddxplus_seed0_limit120" / "items.jsonl"
+    models = STUDENT if condition == "full_stream_student" else f"{TEACHER}_{STUDENT}"
+    items = tmp_path / f"{condition}_{models}_ddxplus_seed0_limit120" / "items.jsonl"
     written = run.read_rows(items)
     rows = sorted(written, key=lambda r: r["idx"])
     assert [r["idx"] for r in rows] == list(range(120)) and [r["idx"] for r in written] != list(range(120))
@@ -271,6 +370,10 @@ def test_tasks_running_at_once_read_what_one_task_at_a_time_would(tmp_path, monk
     for i, r in enumerate(rows):
         source = max((j for j in range(i) if left[j]), key=lambda j: (similar[i, j], -j), default=None)
         assert r["memory_from"] == ([] if source is None else [source])
+        if condition == METHOD:  # the reranker reads the closest task that left items
+            assert r["trigger"]["source"] == source
+            assert r["new"] == (source is None or rows[source]["gold"] != r["gold"])
+            assert (r["extractor"] is not None) == r["new"]
 
     items.write_text("".join(json.dumps(r) + "\n" for r in written[:50]))
     asyncio.run(run.main())

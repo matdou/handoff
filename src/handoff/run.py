@@ -1,7 +1,8 @@
 """Run a condition over one benchmark stream and write one JSONL row per task.
 
 Usage (inside serve_and_run.sbatch, so a vLLM server is up for each model):
-  python -m handoff.run --condition full_stream_student --student student_gemma_think --benchmark ddxplus --seed 0
+  python -m handoff.run --condition q3a_on_demand --student student_gemma_think \
+    --teacher teacher_proxy --benchmark ddxplus --seed 0
 
 The condition says which role (student or teacher) acts, judges and extracts; --student and --teacher pick each role's
 model from configs/models/. With memory (ReasoningBank), each task first retrieves the memory items learned from the
@@ -13,6 +14,12 @@ The stream runs as if one task at a time: a task retrieves from what every task 
 In shadow mode (two actors), the teacher and the student both attempt a task with the memory items, the judge labels
 both answers and the student's extractor contrasts them. The row is the teacher's; the student's attempt is in
 "shadow".
+A condition with a phase 2 shares the stream between the two phases: phase 1's roles work on some tasks, and phase 2's
+(the student alone) answer the others with the memory items, and nothing is learned from those.
+- On demand (q3a_on_demand), phase 1 gets the tasks that are new. The memory config's trigger decides: a reranker
+  reads the task and its closest stored task (the one retrieval picks), and the task is new unless it says yes, or
+  when nothing is stored yet. The row's "new" says which way its task went, and "trigger" what the reranker read and
+  its probability of yes.
 With $HANDOFF_EMBEDDINGS set, a run reads the embeddings `python -m handoff.embed` saved there instead of loading the
 embedder. Rerunning the same command resumes: tasks that already have a row are skipped.
 """
@@ -31,7 +38,7 @@ from handoff import reasoningbank
 from handoff.bench import BENCHMARKS
 from handoff.bench.streams import load_stream
 from handoff.config import ConditionConfig, MemoryConfig, ModelConfig, load
-from handoff.llm import Embedder, SavedEmbedder, make_llm, token_counts
+from handoff.llm import Embedder, Reranker, SavedEmbedder, make_llm, token_counts
 from handoff.memory import MemoryBank
 
 
@@ -87,8 +94,8 @@ async def main():
     args = parse_args()
     condition = load(ConditionConfig, "conditions", args.condition)
     memory = load(MemoryConfig, "memory", "reasoningbank") if condition.memory else None
-    phase = condition.phase1
-    used = {*phase.actors, phase.judge, phase.extractor}
+    phases = [p for p in (condition.phase1, condition.phase2) if p]
+    used = {role for p in phases for role in (*p.actors, p.judge, p.extractor)}
     roles = [role for role in ("teacher", "student") if role in used]
     names = {"teacher": args.teacher, "student": args.student}
     missing = [f"--{role}" for role in roles if not names[role]]
@@ -140,7 +147,7 @@ async def main():
     done = {row["idx"] for row in rows}
 
     tasks = {t.id: t for t in bench.load()}
-    texts = [tasks[task_id].prompt for task_id in stream]  # what the embedder reads
+    texts = [tasks[task_id].prompt for task_id in stream]  # what the embedder (and the trigger's reranker) reads
     bank = None
     if memory:
         model = load(ModelConfig, "models", memory.embedder)
@@ -154,6 +161,10 @@ async def main():
         bank = MemoryBank(embedder, texts, bench.DOMAIN, memory.top_k)
         for row in rows:
             bank.add(row["idx"], row["extractor"]["items"] if row.get("extractor") else [])
+    # The tasks phase 1's roles work on. The way to pick them does not change when the run resumes.
+    reranker = None
+    if condition.on_demand:
+        reranker = Reranker(load(ModelConfig, "models", memory.trigger.reranker))
     todo = [(idx, tasks[task_id]) for idx, task_id in enumerate(stream) if idx not in done]
     print(f"{run_id}: {len(done)} done, {len(todo)} to go")
 
@@ -161,10 +172,22 @@ async def main():
 
     with items_path.open("a") as out:
         async def solve(idx, task):
+            phase, picked = condition.phase1, None
             if bank and not phase.learn:
                 bank.add(idx, [])  # it will leave no memory: no later task waits for it
             sources = await bank.retrieve(idx) if bank else []
             memories = [item for source in sources for item in bank.items[source]]
+            trigger = None
+            if reranker is not None:  # on demand: new unless the closest stored task's learnings apply, says the reranker
+                trigger = {"source": None, "similarity": None, "p_yes": None}  # nothing stored yet: new
+                if sources:
+                    p_yes = reranker.yes_probability(memory.trigger.instruction, task.prompt, texts[sources[0]])
+                    trigger = {"source": sources[0], "similarity": bank.similarity(idx, sources[0]), "p_yes": p_yes}
+                picked = not (trigger["p_yes"] or 0) > 0.5
+                if not picked:
+                    bank.add(idx, [])  # it will leave no memory: no later task waits for it
+            if picked is False:
+                phase = condition.phase2  # any other task goes to phase 2's roles, and leaves no memory
             items = []
             async with limit:
                 error = attempts = None
@@ -184,6 +207,8 @@ async def main():
                     **attempt_fields(bench, task, actors[0], attempts[0]),
                     "judge": None, "extractor": None,
                 }
+                if picked is not None:
+                    row["new"], row["trigger"] = picked, trigger
                 if len(actors) > 1:
                     row["shadow"] = attempt_fields(bench, task, actors[1], attempts[1]) | {"judge": None}
                 if error:
@@ -223,6 +248,8 @@ async def main():
     half = len(stream) // 2
     first, second = [r for r in rows if r["idx"] < half], [r for r in rows if r["idx"] >= half]
     print(f"done: accuracy {accuracy(rows)}, first half {accuracy(first)}, second half {accuracy(second)}")
+    if condition.on_demand:
+        print(f"on demand: {sum(r['new'] for r in rows)} of {len(rows)} tasks were new")
     shadows = [r["shadow"] for r in rows if r.get("shadow")]
     if shadows:
         print(f"shadow ({shadows[0]['actor_model']}): accuracy {accuracy(shadows)}")

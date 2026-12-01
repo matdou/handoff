@@ -11,6 +11,7 @@ def test_configs_validate(path):
     assert load(KINDS[path.parent.name], path.parent.name, path.stem).name == path.stem
 
 
+LEARN = {"actors": ["student"], "judge": "teacher", "extractor": "teacher", "learn": True}
 ALONE = {"actors": ["student"], "learn": False}
 
 
@@ -25,6 +26,11 @@ ALONE = {"actors": ["student"], "learn": False}
     {"phase1": {"actors": ["student", "student"], "judge": "teacher", "extractor": "student", "learn": True}, "memory": True},
     {"phase1": {"actors": ["student", "teacher"], "judge": "teacher", "extractor": "student", "learn": True}, "memory": True},
     {"phase1": {"actors": ["teacher", "student"], "judge": "teacher", "extractor": "teacher", "learn": True}, "memory": True},
+    # On demand, phase 1's roles work on the new tasks and phase 2's, which do not learn, on the others.
+    {"phase1": LEARN, "on_demand": True, "memory": True},
+    {"phase1": LEARN, "phase2": ALONE, "memory": True},
+    {"phase1": LEARN, "phase2": LEARN, "on_demand": True, "memory": True},
+    {"phase1": ALONE, "phase2": ALONE, "on_demand": True},  # the new tasks are the ones the memory has nothing like
 ])
 def test_invalid_conditions_rejected(bad):
     with pytest.raises(ValidationError):

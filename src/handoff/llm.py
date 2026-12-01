@@ -5,11 +5,12 @@ through `LLM.chat`, so any component can run on any model. The model config's `b
 - vertex: Gemini on Agent Platform (Vertex AI, OpenAI-compatible endpoint), signed in with Application Default Credentials
           (see vertex_auth); $GOOGLE_CLOUD_PROJECT can also go in a git-ignored .env file at the repo root
 
-The embedder runs in the run's own process.
+The embedder and the reranker run in the run's own process.
 """
 
 import os
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -167,3 +168,47 @@ class SavedEmbedder:
         vectors = self.keys if instruction is None else self.queries
         return vectors[[self.rows[text] for text in texts]]
 
+
+class Reranker:
+    """Qwen3-Reranker run in this process with transformers, in full float32: the probability that a document meets
+    an instruction for a query, read from the scores of "yes" and "no" at the last position, in the model card's frame."""
+
+    PREFIX = ('<|im_start|>system\nJudge whether the Document meets the requirements based on the Query and the Instruct '
+              'provided. Note that the answer can only be "yes" or "no".<|im_end|>\n<|im_start|>user\n')
+    SUFFIX = "<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
+    MAX_LENGTH = 8192  # tokens, the frame included; a longer pair loses the end of its document
+
+    def __init__(self, model: ModelConfig):
+        import torch  # cluster-only dependencies (the `serve` extra)
+        from torch.nn.attention import SDPBackend, sdpa_kernel
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from transformers.integrations import sdpa_attention
+
+        # The model shares its key and value heads between query heads. So shared, in float32, PyTorch's attention
+        # runs its math kernel, whose memory grows with the square of the length: long pairs (thousands of
+        # tokens) ran out of the ~4 GB vLLM leaves on the GPU. Repeated for every query head, they go to the
+        # memory-efficient kernel, whose memory grows with the length; the probabilities are the same up to rounding.
+        sdpa_attention.use_gqa_in_sdpa = lambda *args, **kwargs: False
+        self.torch = torch
+        self.tokenizer = AutoTokenizer.from_pretrained(model.model_id, revision=model.revision)
+        torch.set_float32_matmul_precision("highest")
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        # On the GPU nothing else: a run that cannot take that kernel stops, rather than run out of memory later.
+        self.kernel = (lambda: sdpa_kernel(SDPBackend.EFFICIENT_ATTENTION)) if self.device == "cuda" else nullcontext
+        loaded = AutoModelForCausalLM.from_pretrained(model.model_id, revision=model.revision)
+        self.model = loaded.float().to(self.device).eval()
+        self.no, self.yes = self.tokenizer.convert_tokens_to_ids("no"), self.tokenizer.convert_tokens_to_ids("yes")
+        self.prefix = self.tokenizer.encode(self.PREFIX, add_special_tokens=False)
+        self.suffix = self.tokenizer.encode(self.SUFFIX, add_special_tokens=False)
+
+    def yes_probability(self, instruction: str, query: str, document: str) -> float:
+        pair = f"<Instruct>: {instruction}\n<Query>: {query}\n<Document>: {document}"
+        room = self.MAX_LENGTH - len(self.prefix) - len(self.suffix)
+        body = self.tokenizer([pair], padding=False, truncation="longest_first", return_attention_mask=False,
+                              max_length=room)["input_ids"][0]
+        with self.torch.no_grad(), self.kernel():
+            ids = self.torch.tensor([self.prefix + body + self.suffix], device=self.device)
+            hidden = self.model.model(input_ids=ids, use_cache=False).last_hidden_state[:, -1, :]  # no cache: it shares the GPU with vLLM
+            logits = self.model.lm_head(hidden)
+        scores = self.torch.stack([logits[:, self.no], logits[:, self.yes]], dim=1).float()
+        return float(self.torch.nn.functional.log_softmax(scores, dim=1)[0, 1].exp())

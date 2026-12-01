@@ -147,3 +147,23 @@ class Embedder:
         prompt = f"Instruct: {instruction}\nQuery:" if instruction else None  # Qwen3-Embedding's query format
         return self.encoder.encode(texts, prompt=prompt, normalize_embeddings=True)
 
+
+class SavedEmbedder:
+    """Embeddings made beforehand by `python -m handoff.embed`, one file per benchmark and embedder, read instead of
+    loading the model: every run of a benchmark gets the same vectors, and a large embedder never shares a GPU with
+    vLLM. The file holds every task's text as it was embedded, plain and with the query instruction."""
+
+    def __init__(self, path: Path, model: ModelConfig):
+        saved = np.load(path)
+        if (str(saved["model_id"]), str(saved["revision"])) != (model.model_id, str(model.revision)):
+            raise SystemExit(f"{path} was made with {saved['model_id']} at {saved['revision']}, not {model.model_id} at {model.revision}")
+        self.instruction = str(saved["instruction"])
+        self.rows = {text: i for i, text in enumerate(saved["texts"].tolist())}
+        self.keys, self.queries = saved["keys"], saved["queries"]
+
+    def embed(self, texts: list[str], instruction: str | None = None) -> np.ndarray:
+        if instruction is not None and instruction != self.instruction:
+            raise SystemExit(f"the saved queries were embedded with another instruction: {self.instruction!r}")
+        vectors = self.keys if instruction is None else self.queries
+        return vectors[[self.rows[text] for text in texts]]
+

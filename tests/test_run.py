@@ -9,7 +9,7 @@ import numpy as np
 import openai
 import pytest
 
-from handoff import reasoningbank, run
+from handoff import embed, reasoningbank, run
 from handoff.config import MemoryConfig, ModelConfig, load
 from handoff.llm import Response
 
@@ -201,6 +201,38 @@ def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
         rows = run.read_rows(out_dir / "items.jsonl")
         assert sorted(r["idx"] for r in rows) == list(range(20)) and not any("error" in r for r in rows)
         assert run.read_rows(out_dir / "errors.jsonl") == failed
+
+
+def test_saved_embeddings_are_read_instead_of_loading_the_embedder(tmp_path, monkeypatch):
+    """With $HANDOFF_EMBEDDINGS, a run reads the vectors handoff.embed saved there instead of loading the embedder,
+    and retrieves exactly what the embedder itself would give; a missing file, or one made with another model, stops
+    the run."""
+    monkeypatch.setattr(embed, "Embedder", lambda model: FakeEmbedder())
+    monkeypatch.setenv("HANDOFF_EMBEDDINGS", str(tmp_path / "embeddings"))
+    monkeypatch.setattr(sys, "argv", ["embed", "--benchmark", "ddxplus", "--embedder", "embedder_qwen"])
+    embed.main()
+
+    command(monkeypatch, "full_stream_student", "--limit", "30")
+    use_fakes(monkeypatch)
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path / "saved"))
+    monkeypatch.setattr(run, "Embedder", lambda model: pytest.fail("the run loaded the embedder"))
+    asyncio.run(run.main())
+    name = f"full_stream_student_{STUDENT}_ddxplus_seed0_limit30"
+    saved = read(tmp_path / "saved" / name)
+
+    monkeypatch.delenv("HANDOFF_EMBEDDINGS")
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path / "loaded"))
+    monkeypatch.setattr(run, "Embedder", lambda model: FakeEmbedder())
+    asyncio.run(run.main())
+    loaded = read(tmp_path / "loaded" / name)
+    assert [r["memory_from"] for r in saved] == [r["memory_from"] for r in loaded] and any(r["memory_from"] for r in saved)
+
+    monkeypatch.setenv("HANDOFF_EMBEDDINGS", str(tmp_path / "embeddings"))
+    command(monkeypatch, "full_stream_student", "--limit", "30", benchmark="bfcl")  # its file was never made
+    with pytest.raises(SystemExit, match="handoff.embed"):
+        asyncio.run(run.main())
+    with pytest.raises(SystemExit, match="was made with"):
+        run.SavedEmbedder(tmp_path / "embeddings" / "ddxplus_embedder_qwen.npz", load(ModelConfig, "models", "teacher_proxy"))
 
 
 def test_tasks_running_at_once_read_what_one_task_at_a_time_would(tmp_path, monkeypatch):

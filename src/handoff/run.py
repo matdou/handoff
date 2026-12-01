@@ -13,7 +13,8 @@ The stream runs as if one task at a time: a task retrieves from what every task 
 In shadow mode (two actors), the teacher and the student both attempt a task with the memory items, the judge labels
 both answers and the student's extractor contrasts them. The row is the teacher's; the student's attempt is in
 "shadow".
-Rerunning the same command resumes: tasks that already have a row are skipped.
+With $HANDOFF_EMBEDDINGS set, a run reads the embeddings `python -m handoff.embed` saved there instead of loading the
+embedder. Rerunning the same command resumes: tasks that already have a row are skipped.
 """
 
 import argparse
@@ -30,7 +31,7 @@ from handoff import reasoningbank
 from handoff.bench import BENCHMARKS
 from handoff.bench.streams import load_stream
 from handoff.config import ConditionConfig, MemoryConfig, ModelConfig, load
-from handoff.llm import Embedder, make_llm, token_counts
+from handoff.llm import Embedder, SavedEmbedder, make_llm, token_counts
 from handoff.memory import MemoryBank
 
 
@@ -142,7 +143,14 @@ async def main():
     texts = [tasks[task_id].prompt for task_id in stream]  # what the embedder reads
     bank = None
     if memory:
-        embedder = Embedder(load(ModelConfig, "models", memory.embedder))
+        model = load(ModelConfig, "models", memory.embedder)
+        if os.environ.get("HANDOFF_EMBEDDINGS"):
+            saved = Path(os.environ["HANDOFF_EMBEDDINGS"]) / f"{args.benchmark}_{memory.embedder}.npz"
+            if not saved.exists():
+                raise SystemExit(f"no {saved}: make it with python -m handoff.embed, or unset HANDOFF_EMBEDDINGS")
+            embedder = SavedEmbedder(saved, model)
+        else:
+            embedder = Embedder(model)
         bank = MemoryBank(embedder, texts, bench.DOMAIN, memory.top_k)
         for row in rows:
             bank.add(row["idx"], row["extractor"]["items"] if row.get("extractor") else [])

@@ -1,0 +1,8 @@
+# Teacher from another family: Qwen3.8-27B (Apache 2.0), Qwen's FP8 build: 31 GB, one A6000. Thinking is on by default.
+name: teacher_qwen38
+model_id: Qwen/Qwen3.8-27B-FP8
+revision: c3a462cc3d38cf351f3b26cbd763469eeb74ef81
+max_model_len: 32768
+reasoning_parser: qwen3
+max_tokens: 30000
+sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}  # model card, thinking mode

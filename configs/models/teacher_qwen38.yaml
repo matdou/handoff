@@ -4,5 +4,6 @@ model_id: Qwen/Qwen3.8-27B-FP8
 revision: c3a462cc3d38cf351f3b26cbd763469eeb74ef81
 max_model_len: 32768
 reasoning_parser: qwen3
+max_num_seqs: 128  # 256 needs more state blocks than one A6000 has room for (218); runs send 16 tasks at a time
 max_tokens: 30000
 sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, min_p: 0.0}  # model card, thinking mode

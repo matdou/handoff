@@ -24,6 +24,7 @@ class ModelConfig(Strict):
     revision: str | None = None
     max_model_len: int | None = None
     reasoning_parser: str | None = None
+    max_num_seqs: int = 256  # vLLM's default; hybrid models (Qwen3.5/3.8) need one state block per sequence
     max_tokens: int | None = None
     sampling: dict = {}  # passed as-is to the API (temperature, top_p, top_k, ...)
 

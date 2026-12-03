@@ -45,6 +45,7 @@ for i in "${!MODELS[@]}"; do
     --port "${PORTS[$i]}" \
     --max-model-len "$(cfg "$MODEL" max_model_len)" \
     --reasoning-parser "$(cfg "$MODEL" reasoning_parser)" \
+    --max-num-seqs "$(cfg "$MODEL" max_num_seqs)" \
     --gpu-memory-utilization 0.90 \
     --enable-prefix-caching \
     > "${LOGS[$i]}" 2>&1 &

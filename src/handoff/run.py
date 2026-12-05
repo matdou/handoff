@@ -1,7 +1,7 @@
 """Run a condition over one benchmark stream and write one JSONL row per task.
 
 Usage (inside serve_and_run.sbatch, so a vLLM server is up for each model):
-  python -m handoff.run --condition q3a_on_demand --student student_gemma_think \
+  python -m handoff.run --condition q3a_on_demand_teacher_no_memory --student student_gemma_think \
     --teacher teacher_proxy --benchmark ddxplus --seed 0
 
 The condition says which role (student or teacher) acts, judges and extracts; --student and --teacher pick each role's
@@ -11,15 +11,15 @@ memory items, saved in the task's row.
 The stream runs as if one task at a time: a task retrieves from what every task before it left. To save time, up to
 --concurrency tasks run at once, and a task first waits for the earlier tasks it would retrieve from
 (MemoryBank.retrieve), so it reads the same memory items either way.
-In shadow mode (two actors), the teacher and the student both attempt a task with the memory items, the judge labels
-both answers and the student's extractor contrasts them. The row is the teacher's; the student's attempt is in
-"shadow".
+In shadow mode (two actors), the teacher and the student both attempt a task, the teacher without the memory items and
+the student with them, the judge labels both answers and the student's extractor contrasts them. The row is the
+teacher's; the student's attempt is in "shadow".
 A condition with a phase 2 shares the stream between the two phases: phase 1's roles work on some tasks, and phase 2's
 (the student alone) answer the others with the memory items, and nothing is learned from those.
-- On demand (q3a_on_demand), phase 1 gets the tasks that are new. The memory config's trigger decides: a reranker
-  reads the task and its closest stored task (the one retrieval picks), and the task is new unless it says yes, or
-  when nothing is stored yet. The row's "new" says which way its task went, and "trigger" what the reranker read and
-  its probability of yes.
+- On demand (q3a_on_demand_teacher_no_memory), phase 1 gets the tasks that are new. The memory config's trigger
+  decides: a reranker reads the task and its closest stored task (the one retrieval picks), and the task is new unless
+  it says yes, or when nothing is stored yet. The row's "new" says which way its task went, and "trigger" what the
+  reranker read and its probability of yes.
 With $HANDOFF_EMBEDDINGS set, a run reads the embeddings `python -m handoff.embed` saved there instead of loading the
 embedder. Rerunning the same command resumes: tasks that already have a row are skipped.
 """
@@ -192,9 +192,11 @@ async def main():
             async with limit:
                 error = attempts = None
                 actors = [llms[role] for role in phase.actors]
+                # The teacher answers without the memory items (the student's notes); the student reads them.
+                reads = [[] if role == "teacher" else memories for role in phase.actors]
                 try:
                     attempts = await asyncio.gather(*(
-                        reasoningbank.act(actor, bench, task, memories, args.seed) for actor in actors
+                        reasoningbank.act(actor, bench, task, read, args.seed) for actor, read in zip(actors, reads)
                     ))
                 except openai.APIError as e:  # one failed request fails this task, not the whole run
                     print(f"{task.id}: actor request failed, task counted wrong: {e}")
@@ -203,7 +205,7 @@ async def main():
                     attempts = [reasoningbank.Attempt([] if hasattr(bench, "solve") else "", "", []) for _ in actors]
                 row = {
                     "run_id": run_id, "idx": idx, "task_id": task.id, "memory_from": sources, "gold": task.gold,
-                    "prompt": None if hasattr(bench, "solve") else bench.format_prompt(task, memories),  # the actor's input
+                    "prompt": None if hasattr(bench, "solve") else bench.format_prompt(task, reads[0]),  # the actor's input
                     **attempt_fields(bench, task, actors[0], attempts[0]),
                     "judge": None, "extractor": None,
                 }

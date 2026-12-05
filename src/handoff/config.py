@@ -58,8 +58,8 @@ class MemoryConfig(Strict):
 
 
 class PhaseConfig(Strict):
-    # The first actor's answer is the one counted. Two actors is shadow mode: the teacher answers, and the student also
-    # attempts the task.
+    # The first actor's answer is the one counted. Two actors is shadow mode: the teacher answers, without the memory
+    # items, and the student also attempts the task with them.
     actors: list[Role]
     judge: Role | None = None
     extractor: Role | None = None

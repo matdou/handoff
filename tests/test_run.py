@@ -16,7 +16,7 @@ from handoff.llm import Response
 ITEM = "# Memory Item 1\n## Title Re-read\n## Description Always.\n## Content Re-read the findings before answering."
 NOTE = "Re-read the findings before answering."
 STUDENT, TEACHER = "student_gemma_think", "teacher_proxy"
-METHOD = "q3a_on_demand"
+METHOD = "q3a_on_demand_teacher_no_memory"
 
 
 @dataclass
@@ -135,8 +135,9 @@ def test_reasoningbank_run_learns_from_every_earlier_task_and_resumes(tmp_path, 
 def test_the_teacher_works_on_the_new_tasks(tmp_path, monkeypatch, capsys):
     """The method. A task is new unless the reranker says yes about it and its closest stored task. Here a task is as
     similar as can be to the tasks of its diagnosis, and the reranker says yes when the two share the diagnosis: the
-    first task of each diagnosis is new, from the start of the stream. On a new task both models attempt it with the
-    notes, the teacher judges both answers and the student's extractor reads both. The student answers the others alone with the notes of their diagnosis, and they leave none. The row
+    first task of each diagnosis is new, from the start of the stream. On a new task both models attempt it, the
+    teacher without the notes and the student with them, the teacher judges both answers and the student's extractor
+    reads both. The student answers the others alone with the notes of their diagnosis, and they leave none. The row
     keeps what the reranker read and said, and a run that resumes decides the same."""
     monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
     command(monkeypatch, METHOD, "--limit", "120")
@@ -167,7 +168,7 @@ def test_the_teacher_works_on_the_new_tasks(tmp_path, monkeypatch, capsys):
             assert r["trigger"]["p_yes"] == (0.9 if rows[source]["gold"] == r["gold"] else 0.1)
             assert r["trigger"]["similarity"] == (1.0 if rows[source]["gold"] == r["gold"] else 0.0)
         if r["new"]:
-            assert r["actor_model"] == TEACHER and (NOTE in prompt) == bool(r["memory_from"])  # the counted answer: the teacher's
+            assert r["actor_model"] == TEACHER and NOTE not in prompt  # the counted answer: the teacher's, without notes
             assert r["shadow"]["actor_model"] == STUDENT and "correct" in r["shadow"]
             assert r["judge"]["model"] == r["shadow"]["judge"]["model"] == TEACHER
             assert r["extractor"]["model"] == STUDENT and r["extractor"]["items"] == [ITEM]

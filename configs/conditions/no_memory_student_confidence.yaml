@@ -1,0 +1,7 @@
+# The student alone, as no_memory_student, and each row also records its confidence in its answer two ways: the mean
+# log-probability of the answer's tokens, and the probability it states when asked in one more call. A cascade without
+# memory is read from it: the teacher's answers (no_memory_teacher) on the tasks the student is least sure of, the
+# student's on the others. The unsure conditions read their cut from it.
+name: no_memory_student_confidence
+phase1: {actors: [student], learn: false}
+confidence: true

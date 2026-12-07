@@ -1,6 +1,6 @@
 import pytest
 
-from handoff.reasoningbank import clip, parse_judgment, split_items
+from handoff.reasoningbank import clip, parse_judgment, parse_probability, split_items
 
 
 def test_clip_keeps_the_end_where_the_answer_is():
@@ -34,3 +34,12 @@ ITEM_2 = "# Memory Item 2\n## Title Verify\n## Description Always.\n## Content S
 ])
 def test_split_items(text, items):
     assert split_items(text) == items
+
+
+@pytest.mark.parametrize("reply,stated", [
+    ("Probability: 0.85", 0.85), ("**Probability:** 1.0", 1.0), ("Probability: 85%", 0.85), ("Probability: 0", 0.0),
+    ("I first thought Probability: 0.2.\nProbability: 0.6", 0.6),  # the last one given
+    ("Probability: 7", None), ("I am fairly sure.", None), ("", None),
+])
+def test_parse_probability(reply, stated):
+    assert parse_probability(reply) == stated

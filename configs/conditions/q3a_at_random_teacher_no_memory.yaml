@@ -1,0 +1,8 @@
+# Ablation of the method's trigger: the same roles and the same notes, on tasks drawn at random with the seed, as many
+# as the reranker trigger sends: the share of the stream by benchmark and seed (114, 131, 106 of DDXPlus's 1764 tasks
+# and 110, 106, 117 of BFCL's 800).
+name: q3a_at_random_teacher_no_memory
+at_random: {ddxplus: [0.06463, 0.07426, 0.06009], bfcl: [0.1375, 0.1325, 0.14625]}
+phase1: {actors: [teacher, student], judge: teacher, extractor: student, learn: true}
+phase2: {actors: [student], learn: false}
+memory: true

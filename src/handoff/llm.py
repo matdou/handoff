@@ -33,11 +33,33 @@ class Response:
     reasoning_tokens: int
     finish_reason: str  # "length" means the answer was cut off at max_tokens
     latency_s: float
+    # Asked with logprobs (LLM.logprobs): the sum of the tokens' log-probabilities and their number, for the answer's
+    # tokens and for every output token, and whether the answer was found among them (see answer_logprobs).
+    logprob: dict | None = None
 
 
 def token_counts(responses: list[Response]) -> dict:
     return {"in": sum(r.in_tokens for r in responses), "out": sum(r.out_tokens for r in responses),
             "reasoning": sum(r.reasoning_tokens for r in responses)}
+
+
+def answer_logprobs(tokens: list[tuple[str, float]], answer: str) -> tuple[list[float], bool]:
+    """Of an output's tokens with their log-probabilities, those of the tokens that spell `answer`, the end of the
+    output: with thinking on, a server also returns the thinking's tokens, before them. Found on the text, spaces
+    aside; a token after the answer (an end-of-turn marker) is left out. When the answer is not found at the end,
+    every token's, and False."""
+    squash = lambda text: "".join(text.replace("\u2581", " ").split())  # U+2581: SentencePiece's mark for a space
+    want, tail = squash(answer), ""
+    for start in range(len(tokens) - 1, -1, -1):
+        tail = squash(tokens[start][0]) + tail
+        if want and want in tail:
+            end = len(tokens)
+            while end - 1 > start and want in squash("".join(token for token, _ in tokens[start:end - 1])):
+                end -= 1
+            return [logprob for _, logprob in tokens[start:end]], True
+        if len(tail) > len(want) + 500:  # the answer is not the end of the output
+            break
+    return [logprob for _, logprob in tokens], False
 
 
 def vllm_url(model: ModelConfig) -> str:
@@ -85,6 +107,7 @@ class LLM:
 
     model: ModelConfig
     client: AsyncOpenAI
+    logprobs: bool = False  # also ask for the output tokens' log-probabilities (Response.logprob)
 
     async def chat(self, messages: list[dict], seed: int, max_tokens: int | None = None) -> Response:
         """`max_tokens` replaces the model's own output cap for this call."""
@@ -98,6 +121,7 @@ class LLM:
                 messages=messages,
                 max_tokens=max_tokens or self.model.max_tokens,
                 seed=seed + attempt,
+                **({"logprobs": True} if self.logprobs else {}),
                 extra_body=self.model.sampling,
             )
             if r.choices and r.choices[0].message is not None:
@@ -110,6 +134,15 @@ class LLM:
                             reasoning_tokens=spent, latency_s=round(time.time() - start, 2),
                             finish_reason=(r.choices[0].finish_reason if r.choices else None) or "empty")
         message = r.choices[0].message
+        logprob = None
+        if self.logprobs:
+            returned = r.choices[0].logprobs
+            if not (returned and returned.content):  # a run that reads them stops, rather than go on without
+                raise SystemExit(f"{self.model.name}: the server returned no log-probabilities")
+            tokens = [(t.token, t.logprob) for t in returned.content]
+            answer, found = answer_logprobs(tokens, message.content or "")
+            logprob = {"answer": [sum(answer), len(answer)], "output": [sum(lp for _, lp in tokens), len(tokens)],
+                       "found": found}
         details = r.usage.completion_tokens_details
         # Gemini leaves thinking out of completion_tokens and only counts it in total_tokens (0 for vLLM).
         completion = r.usage.completion_tokens or 0  # Agent Platform sometimes leaves it out
@@ -122,6 +155,7 @@ class LLM:
             reasoning_tokens=reported or hidden,  # never both: that would count the same thinking twice
             finish_reason=r.choices[0].finish_reason,
             latency_s=round(time.time() - start, 2),
+            logprob=logprob,
         )
 
 

@@ -15,6 +15,7 @@ MAX_INPUT_CHARS = 12000  # of the answer shown to the judge and extractor
 MAX_EXTRACTOR_INPUT_CHARS = 15000  # of the answer plus the judge's reason shown to the extractor
 MAX_ITEMS = 3  # what the extraction prompts ask for
 MAX_ITEM_CHARS = 1000  # per stored memory item (well-formed items are ~500)
+MAX_CONFIDENCE_TOKENS = 16384  # output cap of the confidence call, thinking included: room for its prompt in a 32k context
 
 JUDGE = """You are an expert in evaluating the performance of an agent that solves {domain} tasks. Given the task and the agent's answer, your goal is to decide whether the agent's answer is correct or not. You do not have the reference answer, so work it out yourself.
 
@@ -77,6 +78,15 @@ Your output must strictly follow the Markdown format shown below:
 ```
 """
 
+# The confidence a model states in its own answer, asked in a second call (verbalized confidence, Tian et al., EMNLP 2023).
+CONFIDENCE = """You are an expert in {domain}. Given a task and the answer you gave to it, state the probability that your answer is correct. You do not have the reference answer.
+
+*IMPORTANT*
+Format your response into one line as shown below:
+
+Probability: <a number between 0.0 and 1.0>
+"""
+
 # Shadow mode's extractor, adapted from ReasoningBank's self-contrast prompt for several trajectories (PARALLEL_SI).
 CONTRAST = """You are an expert in {domain}. You will be given a user query and two trajectories showing how two agents attempted the task: yours and a stronger agent's. Either may have succeeded or failed.
 
@@ -137,6 +147,16 @@ async def judge(llm: LLM, bench, task: Task, answer: str, seed: int, max_tokens:
     return Verdict(success, thoughts, response)
 
 
+async def confidence(llm: LLM, bench, task: Task, answer: str, seed: int) -> tuple[float | None, Response]:
+    """The probability the model states that its own answer is correct: None when its reply gives none."""
+    messages = [
+        {"role": "system", "content": CONFIDENCE.format(domain=bench.DOMAIN)},
+        {"role": "user", "content": f"Task:\n{bench.task_text(task)}\n\nYour answer:\n{clip(answer, MAX_INPUT_CHARS)}"},
+    ]
+    response = await llm.chat(messages, seed, MAX_CONFIDENCE_TOKENS)
+    return parse_probability(response.text), response
+
+
 async def extract(
     llm: LLM, bench, task: Task, answer: str, verdict: Verdict, seed: int, max_tokens: int
 ) -> tuple[list[str], Response]:
@@ -185,6 +205,15 @@ def parse_judgment(text: str) -> tuple[bool | None, str]:
     last = statuses[-1]
     thoughts = re.sub(r"^\W*thoughts\b\W*", "", text[:last.start()], flags=re.IGNORECASE).rstrip(" \t\n*")
     return last[1].lower() == "success", thoughts
+
+
+def parse_probability(text: str) -> float | None:
+    """The last 'Probability: x' of a reply, as a number from 0 to 1 (a percentage is read as one)."""
+    stated = re.findall(r"probability\W*?(\d+(?:\.\d+)?)\s*(%?)", text, re.IGNORECASE)
+    if not stated:
+        return None
+    value = float(stated[-1][0]) / (100 if stated[-1][1] else 1)
+    return value if 0 <= value <= 1 else None
 
 
 def clip(text: str, chars: int) -> str:

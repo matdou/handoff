@@ -1,15 +1,16 @@
 """Load and validate the YAML configs under configs/."""
 
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, PositiveInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "configs"
 
 Role = Literal["teacher", "student"]
 Backend = Literal["vllm", "vertex"]  # see handoff.llm.make_llm
+Fraction = Annotated[float, Field(gt=0, lt=1)]
 
 
 class Strict(BaseModel):
@@ -76,21 +77,41 @@ class PhaseConfig(Strict):
         return self
 
 
+class UnsureConfig(Strict):
+    """Phase 1 gets the tasks the student is least sure of. The student answers every task first (with the memory
+    items); a task goes to phase 1's roles when the student's confidence in that answer is at or under a cut, and the
+    answer stands as the student's attempt there. The cut is read from a pass of the student alone over the same
+    stream (the run of `calibration` with the same student, benchmark and seed, which must be complete): the
+    confidence that comes closest to sending this share of that pass's tasks."""
+
+    signal: Literal["probability", "stated"]  # see ConditionConfig.confidence
+    calibration: str  # a condition with confidence: true
+    share: dict[str, list[Fraction]]  # of the tasks, by benchmark and seed (as at_random)
+
+
 class ConditionConfig(Strict):
     name: str
     # With a phase 2, the two phases share the stream: phase 1's roles work on some tasks, and phase 2's answer the
-    # others, which leave no memory. On demand, phase 1 gets the new tasks (the memory's trigger decides which are new).
-    on_demand: bool = False
+    # others, which leave no memory. One of the next three says which tasks phase 1 gets.
+    on_demand: bool = False  # the new tasks (the memory's trigger decides which tasks are new)
+    at_random: dict[str, list[Fraction]] | None = None  # tasks drawn at random: this share, by benchmark and seed
+    unsure: UnsureConfig | None = None  # the tasks the student is least sure of
+    # The student alone, and each row records its confidence in its answer two ways: "probability", the mean
+    # log-probability of the answer's tokens, and "stated", the probability it states when asked in one more call.
+    confidence: bool = False
     phase1: PhaseConfig
     phase2: PhaseConfig | None = None
     memory: bool = False
 
     @model_validator(mode="after")
     def _check(self):
-        if self.on_demand != (self.phase2 is not None):
-            raise ValueError("phase2 needs on_demand: true, and on_demand: true needs phase2")
+        ways = self.on_demand + (self.at_random is not None) + (self.unsure is not None)
+        if ways != (self.phase2 is not None):
+            raise ValueError("phase2 needs one of on_demand, at_random and unsure, and each of them needs phase2")
         if self.phase2 and self.phase2.learn:
             raise ValueError("phase2 is for the tasks that leave no memory: learn: false")
+        if self.confidence and (self.phase2 is not None or self.phase1.actors != ["student"]):
+            raise ValueError("confidence: true is for the student alone, on the whole stream")
         if (self.on_demand or self.phase1.learn) and not self.memory:
             raise ValueError("on_demand: true and learn: true need memory: true")
         return self

@@ -13,6 +13,7 @@ def test_configs_validate(path):
 
 LEARN = {"actors": ["student"], "judge": "teacher", "extractor": "teacher", "learn": True}
 ALONE = {"actors": ["student"], "learn": False}
+UNSURE = {"signal": "probability", "calibration": "c", "share": {"ddxplus": [0.2]}}
 
 
 @pytest.mark.parametrize("bad", [
@@ -26,11 +27,21 @@ ALONE = {"actors": ["student"], "learn": False}
     {"phase1": {"actors": ["student", "student"], "judge": "teacher", "extractor": "student", "learn": True}, "memory": True},
     {"phase1": {"actors": ["student", "teacher"], "judge": "teacher", "extractor": "student", "learn": True}, "memory": True},
     {"phase1": {"actors": ["teacher", "student"], "judge": "teacher", "extractor": "teacher", "learn": True}, "memory": True},
-    # On demand, phase 1's roles work on the new tasks and phase 2's, which do not learn, on the others.
+    # on_demand, at_random or unsure says which tasks phase 1's roles work on: one of the three, with a phase 2 that
+    # does not learn.
     {"phase1": LEARN, "on_demand": True, "memory": True},
+    {"phase1": LEARN, "at_random": {"ddxplus": [0.2]}, "memory": True},
+    {"phase1": LEARN, "unsure": UNSURE, "memory": True},
     {"phase1": LEARN, "phase2": ALONE, "memory": True},
+    {"phase1": LEARN, "phase2": ALONE, "on_demand": True, "at_random": {"ddxplus": [0.2]}, "memory": True},
+    {"phase1": LEARN, "phase2": ALONE, "on_demand": True, "unsure": UNSURE, "memory": True},
     {"phase1": LEARN, "phase2": LEARN, "on_demand": True, "memory": True},
     {"phase1": ALONE, "phase2": ALONE, "on_demand": True},  # the new tasks are the ones the memory has nothing like
+    {"phase1": LEARN, "phase2": ALONE, "at_random": {"ddxplus": [1.2]}, "memory": True},
+    {"phase1": LEARN, "phase2": ALONE, "unsure": UNSURE | {"signal": "entropy"}, "memory": True},
+    # Recording the student's confidence is for the student alone, on the whole stream.
+    {"phase1": {"actors": ["teacher"], "learn": False}, "confidence": True},
+    {"phase1": LEARN, "phase2": ALONE, "on_demand": True, "memory": True, "confidence": True},
 ])
 def test_invalid_conditions_rejected(bad):
     with pytest.raises(ValidationError):

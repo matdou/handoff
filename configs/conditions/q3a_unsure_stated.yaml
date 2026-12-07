@@ -1,0 +1,14 @@
+# Ablation of the method's trigger: the same roles and the same notes, but the teacher works on the tasks the student
+# is least sure of, as in a cascade. The student answers every task first, with the memory items, and a task goes to
+# the teacher when the probability it states for its answer, asked in one more call, is at or under a cut. The cut is read from the student's pass alone
+# (no_memory_student_confidence, same stream): the one that comes closest to sending as many tasks as the reranker
+# trigger sends, the share below by benchmark and seed (114, 131, 106 of DDXPlus's 1764 tasks and 110, 106, 117 of
+# BFCL's 800).
+name: q3a_unsure_stated
+unsure:
+  signal: stated
+  calibration: no_memory_student_confidence
+  share: {ddxplus: [0.06463, 0.07426, 0.06009], bfcl: [0.1375, 0.1325, 0.14625]}
+phase1: {actors: [teacher, student], judge: teacher, extractor: student, learn: true}
+phase2: {actors: [student], learn: false}
+memory: true

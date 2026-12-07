@@ -27,9 +27,16 @@ class FakeLLM:
     model: ModelConfig | None
     gold_by_profile: dict
     prompts: list  # the actor's conversations, as text
+    logprobs: bool = False  # asked for its tokens' log-probabilities: an answer's depend on its patient alone
+
+    def sure(self, text: str) -> float:
+        """How sure the model is of its answer to the patient in the text, from 0 to 1: the same whatever notes it read."""
+        return zlib.crc32(next(profile for profile in self.gold_by_profile if profile in text).encode()) % 1000 / 1000
 
     async def chat(self, messages, seed, max_tokens=None):
         system = messages[0]["content"] if messages[0]["role"] == "system" else ""
+        if "Probability:" in system:  # the confidence it states in an answer, asked in one more call
+            return Response(f"Probability: {self.sure(messages[1]['content']):.3f}", 1, 1, 0, "stop", 0.0)
         if "Status:" in system:
             text = "Thoughts: matches the findings.\nStatus: success"
         elif "# Memory Item i" in system:  # the extraction prompt's template (BFCL's system prompt can hold ITEM)
@@ -38,6 +45,9 @@ class FakeLLM:
             prompt = "\n\n".join(m["content"] for m in messages)
             self.prompts.append(prompt)
             text = next((gold for profile, gold in self.gold_by_profile.items() if profile in prompt), "Done.")
+            if self.logprobs:  # two answer tokens after three of thinking
+                answer = 2 * (self.sure(prompt) - 1)
+                return Response(text, 1, 1, 0, "stop", 0.0, {"answer": [answer, 2], "output": [answer - 3, 5], "found": True})
         return Response(text, 1, 1, 0, "stop", 0.0)
 
 
@@ -259,6 +269,7 @@ def test_resume_refuses_rows_from_other_settings(tmp_path, monkeypatch):
     (["--condition", "no_memory_student"], "needs --student"),
     (["--condition", "no_memory_teacher", "--student", STUDENT], "needs --teacher"),
     (["--condition", METHOD, "--student", STUDENT], "needs --teacher"),
+    (["--condition", "q3a_at_random_teacher_no_memory", "--student", STUDENT, "--teacher", TEACHER, "--seed", "3"], "no share"),
 ])
 def test_unsupported_runs_exit_before_starting(argv, reason, tmp_path, monkeypatch):
     monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
@@ -358,7 +369,36 @@ def test_saved_embeddings_are_read_instead_of_loading_the_embedder(tmp_path, mon
         run.SavedEmbedder(tmp_path / "embeddings" / "ddxplus_embedder_qwen.npz", load(ModelConfig, "models", "reranker_qwen"))
 
 
-@pytest.mark.parametrize("condition", ["full_stream_student", METHOD])
+def test_at_random_draws_the_share_of_the_tasks(tmp_path, monkeypatch, capsys):
+    """The control for the trigger: phase 1's roles work on the condition's share of the tasks (0.06463 of DDXPlus
+    seed 0: 8 of 120), drawn with the seed whatever the tasks are, and the same when the run resumes. The student
+    answers the others alone, with what the drawn tasks before them stored, and leaves no memory."""
+    condition = "q3a_at_random_teacher_no_memory"
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    use_fakes(monkeypatch)
+    command(monkeypatch, condition, "--limit", "120")
+    asyncio.run(run.main())
+    out_dir = tmp_path / f"{condition}_{TEACHER}_{STUDENT}_ddxplus_seed0_limit120"
+    rows = read(out_dir)
+    drawn = [r["drawn"] for r in rows]
+    assert sum(drawn) == 8 and 0 < sum(drawn[:60]) < 8 and "new" not in rows[0]  # spread over the stream
+    for r in rows:
+        if r["drawn"]:
+            assert r["actor_model"] == TEACHER and r["shadow"]["actor_model"] == STUDENT
+            assert r["judge"]["model"] == TEACHER and r["extractor"]["items"] == [ITEM]
+        else:
+            assert r["actor_model"] == STUDENT and "shadow" not in r
+            assert r["judge"] is None and r["extractor"] is None
+        assert bool(r["memory_from"]) == any(drawn[:r["idx"]])  # a task reads the drawn tasks before it
+        assert all(source < r["idx"] and rows[source]["drawn"] for source in r["memory_from"])
+    assert "at random: 8 of 120 tasks were drawn" in capsys.readouterr().out
+
+    (out_dir / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[:40]))
+    asyncio.run(run.main())
+    assert [(r["drawn"], r["memory_from"]) for r in read(out_dir)] == [(r["drawn"], r["memory_from"]) for r in rows]
+
+
+@pytest.mark.parametrize("condition", ["full_stream_student", METHOD, "q3a_at_random_teacher_no_memory"])
 def test_tasks_running_at_once_read_what_one_task_at_a_time_would(condition, tmp_path, monkeypatch):
     """Requests take different times, so tasks finish out of order, and one task in four leaves no memory item.
     Every task still retrieves from the most similar earlier task that left items, as if the stream ran one task at
@@ -404,3 +444,83 @@ def test_tasks_running_at_once_read_what_one_task_at_a_time_would(condition, tmp
     items.write_text("".join(json.dumps(r) + "\n" for r in written[:50]))
     asyncio.run(run.main())
     assert [r["memory_from"] for r in read(items.parent)] == [r["memory_from"] for r in rows]
+
+
+@pytest.mark.parametrize("signal", ["probability", "stated"])
+def test_the_teacher_works_on_the_tasks_the_student_is_least_sure_of(signal, tmp_path, monkeypatch, capsys):
+    """The cascade's trigger with the method's notes. The student's pass alone records its confidence in each answer
+    both ways. An unsure condition reads its cut from that pass (the value that comes closest to sending its share:
+    0.06463 of 120 tasks is 8) and refuses to start without it. The student then answers every task first, with the
+    memory items; at or under the cut the teacher answers without them, the student's first answer is its attempt and
+    it writes the notes; over the cut its answer is the one counted and the task leaves nothing. Here the student is
+    as sure of a patient in both runs, so the tasks the pass would send are the ones sent. A run that resumes
+    decides the same."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    llm = use_fakes(monkeypatch)
+    argv = lambda condition: ["run", "--condition", condition, "--student", "student_gemma_think", "--teacher", "teacher_proxy",
+                              "--benchmark", "ddxplus", "--limit", "120"]
+    read = lambda out_dir: sorted(run.read_rows(out_dir / "items.jsonl"), key=lambda r: r["idx"])
+    monkeypatch.setattr(sys, "argv", argv(f"q3a_unsure_{signal}"))
+    with pytest.raises(SystemExit, match="has 0 of 120 rows: run it first"):
+        asyncio.run(run.main())
+
+    monkeypatch.setattr(sys, "argv", argv("no_memory_student_confidence"))
+    asyncio.run(run.main())
+    alone = read(tmp_path / "no_memory_student_confidence_student_gemma_think_ddxplus_seed0_limit120")
+    assert len(alone) == 120
+    for r in alone:
+        sure = llm.sure(r["prompt"][-1]["content"])
+        assert r["actor_model"] == "student_gemma_think" and r["memory_from"] == [] and "unsure" not in r
+        assert r["confidence"]["probability"] == pytest.approx(sure - 1) and r["confidence"]["stated"] == round(sure, 3)
+        assert r["logprob"] == {"answer": pytest.approx(sure - 1), "answer_tokens": 2, "output": pytest.approx((2 * sure - 5) / 5),
+                                "output_tokens": 5, "found": 1, "calls": 1}
+        assert r["confidence"]["tokens"] == {"in": 1, "out": 1, "reasoning": 0} and r["tokens"] == {"in": 1, "out": 1, "reasoning": 0}
+    values = [r["confidence"][signal] for r in alone]
+
+    monkeypatch.setattr(sys, "argv", argv(f"q3a_unsure_{signal}"))
+    llm.prompts.clear()
+    asyncio.run(run.main())
+    out_dir = tmp_path / f"q3a_unsure_{signal}_teacher_proxy_student_gemma_think_ddxplus_seed0_limit120"
+    rows = read(out_dir)
+    cut = json.loads((out_dir / "run.json").read_text())["unsure_cut"]
+    sent = sum(v <= cut for v in values)
+    assert abs(sent - 8) == min(abs(sum(v <= c for v in values) - 8) for c in values)  # no cut comes closer to 8
+    assert [r["unsure"] for r in rows] == [v <= cut for v in values] and "new" not in rows[0] and "drawn" not in rows[0]
+    assert f"on {sent} of 120 tasks" in capsys.readouterr().out
+    note = "Re-read the findings before answering."
+    for r, value in zip(rows, values):
+        assert r["confidence"][signal] == pytest.approx(value) and r["confidence"]["cut"] == cut
+        assert ("stated" in r["confidence"]) == (signal == "stated") and ("probability" in r["confidence"]) == (signal == "probability")
+        prompt = "\n\n".join(m["content"] for m in r["prompt"])
+        if r["unsure"]:
+            assert r["actor_model"] == "teacher_proxy" and note not in prompt  # the teacher answers without the notes
+            assert r["shadow"]["actor_model"] == "student_gemma_think" and r["judge"]["model"] == "teacher_proxy"
+            assert r["extractor"]["model"] == "student_gemma_think" and r["extractor"]["items"] == [ITEM]
+            assert ("logprob" in r["shadow"]) == (signal == "probability") and "logprob" not in r
+        else:
+            assert r["actor_model"] == "student_gemma_think" and "shadow" not in r and r["judge"] is None and r["extractor"] is None
+            assert (note in prompt) == bool(r["memory_from"])  # its first answer, with the notes, is the one counted
+        assert bool(r["memory_from"]) == any(values[i] <= cut for i in range(r["idx"]))
+        assert all(rows[source]["unsure"] for source in r["memory_from"])
+    assert len(llm.prompts) == 120 + sent  # the student answers each task once, the teacher the tasks sent to it
+
+    (out_dir / "items.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[:40]))
+    asyncio.run(run.main())
+    assert [(r["unsure"], r["memory_from"]) for r in read(out_dir)] == [(r["unsure"], r["memory_from"]) for r in rows]
+
+
+def test_an_unsure_run_needs_a_pass_that_recorded_its_signal(tmp_path, monkeypatch):
+    """A pass whose rows hold no confidence by the signal (a server that returned none) gives no cut: the run stops
+    rather than send every task to the teacher."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    use_fakes(monkeypatch)
+    argv = lambda condition: ["run", "--condition", condition, "--student", "student_gemma_think", "--teacher", "teacher_proxy",
+                              "--benchmark", "ddxplus", "--limit", "20"]
+    monkeypatch.setattr(sys, "argv", argv("no_memory_student_confidence"))
+    asyncio.run(run.main())
+    items = tmp_path / "no_memory_student_confidence_student_gemma_think_ddxplus_seed0_limit20" / "items.jsonl"
+    rows = run.read_rows(items)
+    items.write_text("".join(json.dumps(r | {"confidence": r["confidence"] | {"stated": None}}) + "\n" for r in rows))
+    monkeypatch.setattr(sys, "argv", argv("q3a_unsure_stated"))
+    with pytest.raises(SystemExit, match="has no stated confidence for 20 of its tasks"):
+        asyncio.run(run.main())

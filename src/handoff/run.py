@@ -20,6 +20,13 @@ A condition with a phase 2 shares the stream between the two phases: phase 1's r
   are new. The memory config's trigger decides: a reranker reads the task and its closest stored task (the one
   retrieval picks), and the task is new unless it says yes, or when nothing is stored yet. The row's "new" says which
   way its task went, and "trigger" what the reranker read and its probability of yes.
+- At random (q3a_at_random_teacher_no_memory), phase 1 gets a share of the tasks drawn with the seed, whatever the
+  tasks are. The row's "drawn" says which.
+- Unsure (q3a_unsure_probability, q3a_unsure_stated), the trigger a cascade uses: the student answers every task first,
+  with the memory items, and phase 1 gets the tasks whose answer it is least sure of, by the mean log-probability of
+  the answer's tokens or by the probability it states when asked. The cut comes from a pass of the student alone over
+  the same stream (no_memory_student_confidence, which records both), so that pass runs first. The row's "unsure" says
+  which way its task went and "confidence" what was read.
 With $HANDOFF_EMBEDDINGS set, a run reads the embeddings `python -m handoff.embed` saved there instead of loading the
 embedder. Rerunning the same command resumes: tasks that already have a row are skipped.
 """
@@ -30,8 +37,10 @@ import json
 import os
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import openai
 
 from handoff import reasoningbank
@@ -71,6 +80,51 @@ def accuracy(rows: list[dict]) -> str:
     return f"{sum(r['correct'] for r in rows) / len(rows):.3f} ({len(rows)} tasks)" if rows else "n/a"
 
 
+def logprob_fields(responses) -> dict:
+    """The mean log-probability of the answer's tokens and of every output token, over the calls of an attempt that
+    were asked for them, and in how many of those calls the answer was found among the tokens."""
+    read = [r.logprob for r in responses if r.logprob]
+    fields = {}
+    for part in ("answer", "output"):
+        total, tokens = sum(l[part][0] for l in read), sum(l[part][1] for l in read)
+        fields |= {part: total / tokens if tokens else None, f"{part}_tokens": tokens}
+    return fields | {"found": sum(l["found"] for l in read), "calls": len(read)}
+
+
+async def read_confidence(student, bench, task, attempt: reasoningbank.Attempt, signals, seed: int) -> dict:
+    """The student's confidence in its answer, by each signal asked for (ConditionConfig.confidence)."""
+    read = {}
+    if "probability" in signals:
+        read["probability"] = logprob_fields(attempt.responses)["answer"]
+    if "stated" in signals:
+        stated, response = await reasoningbank.confidence(student, bench, task, attempt.text, seed)
+        read |= {"stated": stated, "output": response.text, "tokens": token_counts([response]),
+                 "latency_s": response.latency_s}
+    return read
+
+
+def signal_value(confidence: dict, signal: str) -> float:
+    """The confidence by one signal; an answer without one counts as the least sure there is."""
+    value = confidence.get(signal)
+    return float("-inf") if value is None else float(value)
+
+
+def unsure_cut(condition: ConditionConfig, student: str, benchmark: str, seed: int, limit: int | None, n_tasks: int) -> float:
+    """The confidence at or under which the student counts as unsure of an answer (UnsureConfig): of the values its
+    pass alone over the same stream recorded, the one that comes closest to sending the condition's share of that
+    pass's tasks."""
+    run_id = f"{condition.unsure.calibration}_{student}_{benchmark}_seed{seed}" + (f"_limit{limit}" if limit else "")
+    rows = [r for r in read_rows(Path(os.environ["HANDOFF_RESULTS"]) / run_id / "items.jsonl") if "error" not in r]
+    if len(rows) != n_tasks:
+        raise SystemExit(f"{condition.name} reads its cut from {run_id}, which has {len(rows)} of {n_tasks} rows: run it first.")
+    values = np.array([signal_value(r["confidence"], condition.unsure.signal) for r in rows])
+    if np.isinf(values).mean() > 0.05:
+        raise SystemExit(f"{run_id} has no {condition.unsure.signal} confidence for {int(np.isinf(values).sum())} of its tasks.")
+    target = round(condition.unsure.share[benchmark][seed] * n_tasks)
+    cuts = np.unique(values[np.isfinite(values)])
+    return float(cuts[np.argmin([abs(int((values <= cut).sum()) - target) for cut in cuts])])
+
+
 def attempt_fields(bench, task, actor, attempt: reasoningbank.Attempt) -> dict:
     """What a row records about one actor's attempt at a task."""
     grade = bench.grade(task, attempt.prediction)
@@ -82,6 +136,7 @@ def attempt_fields(bench, task, actor, attempt: reasoningbank.Attempt) -> dict:
         "texts": [r.text for r in responses] if hasattr(bench, "solve") else None,  # multi-turn: every raw reply
         "transcript": attempt.text if hasattr(bench, "solve") else None,  # multi-turn: the conversation after the system prompt
         "tokens": token_counts(responses), "latency_s": round(sum(r.latency_s for r in responses), 2),
+        **({"logprob": logprob_fields(responses)} if any(r.logprob for r in responses) else {}),
     }
 
 
@@ -103,6 +158,9 @@ async def main():
         raise SystemExit(f"{condition.name} needs {' and '.join(missing)}.")
     llms = {role: make_llm(load(ModelConfig, "models", names[role])) for role in roles}
     bench = BENCHMARKS[args.benchmark]
+    shares = condition.at_random if condition.at_random is not None else condition.unsure.share if condition.unsure else None
+    if shares is not None and args.seed >= len(shares.get(args.benchmark, [])):
+        raise SystemExit(f"{condition.name} has no share of the tasks for {args.benchmark}, seed {args.seed}.")
 
     run_id = f"{condition.name}_{'_'.join(llm.model.name for llm in llms.values())}_{args.benchmark}_seed{args.seed}"
     if args.limit:
@@ -113,6 +171,11 @@ async def main():
 
     rows = read_rows(items_path)
     stream = load_stream(args.benchmark, args.seed)[:args.limit]
+    # The student's confidence in its answers: which signals a run reads, and on demand by them, the cut.
+    signals = ("probability", "stated") if condition.confidence else (condition.unsure.signal,) if condition.unsure else ()
+    cut = None
+    if condition.unsure:
+        cut = unsure_cut(condition, llms["student"].model.name, args.benchmark, args.seed, args.limit, len(stream))
 
     # run.json records the setup that made the rows; resuming them with other settings would mix two runs.
     setup = {
@@ -121,6 +184,7 @@ async def main():
         "memory": memory.model_dump() if memory else None,
         "benchmark": args.benchmark,
         "seed": args.seed,
+        **({"unsure_cut": cut} if cut is not None else {}),
     }
     # The commit of the code that runs (the venv's checkout, maybe not the current directory); "-dirty": uncommitted changes.
     git = ["git", "-C", str(Path(__file__).parent), "describe", "--always", "--dirty", "--abbrev=40"]
@@ -161,10 +225,13 @@ async def main():
         bank = MemoryBank(embedder, texts, bench.DOMAIN, memory.top_k)
         for row in rows:
             bank.add(row["idx"], row["extractor"]["items"] if row.get("extractor") else [])
-    # The tasks phase 1's roles work on. The way to pick them does not change when the run resumes.
-    reranker = None
+    # The tasks phase 1's roles work on. No way to pick them changes when the run resumes.
+    reranker = drawn = None
     if condition.on_demand:
         reranker = Reranker(load(ModelConfig, "models", memory.trigger.reranker))
+    if condition.at_random is not None:
+        share = condition.at_random[args.benchmark][args.seed]
+        drawn = set(np.random.RandomState(args.seed).permutation(len(stream))[:round(share * len(stream))].tolist())
     todo = [(idx, tasks[task_id]) for idx, task_id in enumerate(stream) if idx not in done]
     print(f"{run_id}: {len(done)} done, {len(todo)} to go")
 
@@ -173,7 +240,9 @@ async def main():
     with items_path.open("a") as out:
         async def solve(idx, task):
             phase, picked = condition.phase1, None
-            if bank and not phase.learn:
+            if drawn is not None:  # at random: phase 1's roles only work on a task that was drawn
+                picked = idx in drawn
+            if bank and (picked is False or not phase.learn):
                 bank.add(idx, [])  # it will leave no memory: no later task waits for it
             sources = await bank.retrieve(idx) if bank else []
             memories = [item for source in sources for item in bank.items[source]]
@@ -190,17 +259,38 @@ async def main():
                 phase = condition.phase2  # any other task goes to phase 2's roles, and leaves no memory
             items = []
             async with limit:
-                error = attempts = None
+                error = first = confidence = None
+                try:
+                    if signals:  # the student answers first, and its confidence in that answer is read
+                        student = replace(llms["student"], logprobs="probability" in signals)
+                        first = await reasoningbank.act(student, bench, task, memories, args.seed)
+                        confidence = await read_confidence(llms["student"], bench, task, first, signals, args.seed)
+                    if cut is not None:  # unsure: at or under the cut, the task goes to phase 1's roles
+                        picked = signal_value(confidence, condition.unsure.signal) <= cut
+                        confidence["cut"] = cut
+                        if not picked:
+                            phase = condition.phase2
+                            if bank:
+                                bank.add(idx, [])  # it will leave no memory: no later task waits for it
+                except openai.APIError as e:
+                    print(f"{task.id}: the student's first answer failed, task counted wrong: {e}")
+                    error = str(e)
                 actors = [llms[role] for role in phase.actors]
                 # The teacher answers without the memory items (the student's notes); the student reads them.
                 reads = [[] if role == "teacher" else memories for role in phase.actors]
-                try:
-                    attempts = await asyncio.gather(*(
-                        reasoningbank.act(actor, bench, task, read, args.seed) for actor, read in zip(actors, reads)
-                    ))
-                except openai.APIError as e:  # one failed request fails this task, not the whole run
-                    print(f"{task.id}: actor request failed, task counted wrong: {e}")
-                    error = str(e)
+
+                async def attempt(role, actor, read):  # the student's first answer is its attempt
+                    if role == "student" and first is not None:
+                        return first
+                    return await reasoningbank.act(actor, bench, task, read, args.seed)
+
+                attempts = None
+                if not error:
+                    try:
+                        attempts = await asyncio.gather(*(attempt(*each) for each in zip(phase.actors, actors, reads)))
+                    except openai.APIError as e:  # one failed request fails this task, not the whole run
+                        print(f"{task.id}: actor request failed, task counted wrong: {e}")
+                        error = str(e)
                 if attempts is None:
                     attempts = [reasoningbank.Attempt([] if hasattr(bench, "solve") else "", "", []) for _ in actors]
                 row = {
@@ -209,8 +299,12 @@ async def main():
                     **attempt_fields(bench, task, actors[0], attempts[0]),
                     "judge": None, "extractor": None,
                 }
+                if confidence is not None:
+                    row["confidence"] = confidence
                 if picked is not None:
-                    row["new"], row["trigger"] = picked, trigger
+                    row["drawn" if drawn is not None else "unsure" if condition.unsure else "new"] = picked
+                    if trigger is not None:
+                        row["trigger"] = trigger
                 if len(actors) > 1:
                     row["shadow"] = attempt_fields(bench, task, actors[1], attempts[1]) | {"judge": None}
                 if error:
@@ -252,6 +346,10 @@ async def main():
     print(f"done: accuracy {accuracy(rows)}, first half {accuracy(first)}, second half {accuracy(second)}")
     if condition.on_demand:
         print(f"on demand: {sum(r['new'] for r in rows)} of {len(rows)} tasks were new")
+    if condition.at_random is not None:
+        print(f"at random: {sum(r['drawn'] for r in rows)} of {len(rows)} tasks were drawn")
+    if condition.unsure:
+        print(f"unsure: the student was at or under the cut ({cut:.4g}) on {sum(bool(r.get('unsure')) for r in rows)} of {len(rows)} tasks")
     shadows = [r["shadow"] for r in rows if r.get("shadow")]
     if shadows:
         print(f"shadow ({shadows[0]['actor_model']}): accuracy {accuracy(shadows)}")

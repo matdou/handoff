@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace as NS
 
 import pytest
@@ -28,14 +29,15 @@ def test_client_finds_the_server_for_its_weights(monkeypatch):
         make_llm(load(ModelConfig, "models", "teacher_proxy"))
 
 
-def fake_client():
+def fake_client(logprobs=None):
     """A server that answers 391 after thinking, and records what it was asked."""
     asked = []
 
     async def create(**kwargs):
         asked.append(kwargs)
         usage = NS(prompt_tokens=18, completion_tokens=79, total_tokens=97, completion_tokens_details=NS(reasoning_tokens=76))
-        return NS(usage=usage, choices=[NS(finish_reason="stop", message=NS(content="391"))])
+        returned = NS(content=logprobs if kwargs.get("logprobs") else None)
+        return NS(usage=usage, choices=[NS(finish_reason="stop", message=NS(content="391"), logprobs=returned)])
 
     return NS(chat=NS(completions=NS(create=create))), asked
 
@@ -48,9 +50,37 @@ def test_chat_sends_the_models_settings_and_counts_tokens():
     r = asyncio.run(model.chat([], seed=0))
     assert (r.text, r.in_tokens, r.out_tokens, r.reasoning_tokens) == ("391", 18, 79, 76)
     assert asked[0]["model"] == "google/gemma-4-E4B-it" and asked[0]["seed"] == 0 and asked[0]["max_tokens"] == 30000
-    assert asked[0]["extra_body"]["chat_template_kwargs"] == {"enable_thinking": True}
+    assert asked[0]["extra_body"]["chat_template_kwargs"] == {"enable_thinking": True} and "logprobs" not in asked[0]
     asyncio.run(model.chat([], seed=0, max_tokens=16384))  # e.g. the ReasoningBank judge
     assert asked[1]["max_tokens"] == 16384
+
+
+def test_answer_logprobs_are_those_of_the_tokens_that_spell_the_answer():
+    """With thinking on the server returns the thinking's tokens first: only the answer's count, found on the text
+    whatever the spacing of the tokens, without an end-of-turn marker after it. An answer that is not the end of the
+    output gives every token's, and says so."""
+    tokens = [("<think>", -0.5), ("It", -0.1), (" may", -0.2), (" be", -0.3), (" asthma", -0.4), ("</think>", -0.6),
+              ("\n\n", -0.7), ("Bron", -1.0), ("chi", -2.0), ("olitis", -3.0), ("<end_of_turn>", -9.0)]
+    assert llm.answer_logprobs(tokens, "Bronchiolitis") == ([-1.0, -2.0, -3.0], True)
+    assert llm.answer_logprobs(tokens[:-1], " Bronchiolitis\n") == ([-1.0, -2.0, -3.0], True)
+    pieces = [("\u2581Acute", -1.0), ("\u2581asthma", -2.0)]  # SentencePiece marks a space inside the token
+    assert llm.answer_logprobs(tokens[:6] + pieces, "Acute asthma") == ([-1.0, -2.0], True)
+    assert llm.answer_logprobs(tokens, "Pneumonia") == ([logprob for _, logprob in tokens], False)
+    assert llm.answer_logprobs(tokens, "") == ([logprob for _, logprob in tokens], False)
+
+
+def test_chat_asked_for_logprobs_reads_the_answers():
+    """An LLM with logprobs asks the server for them and keeps two sums: the answer's tokens and every output token.
+    A server that returns none stops the run."""
+    tokens = [NS(token="thinking", logprob=-0.5), NS(token="\n", logprob=-0.25), NS(token="39", logprob=-1.0), NS(token="1", logprob=-2.0)]
+    client, asked = fake_client(tokens)
+    model = LLM(load(ModelConfig, "models", "student_gemma_think"), client)
+    assert asyncio.run(model.chat([], seed=0)).logprob is None
+    r = asyncio.run(replace(model, logprobs=True).chat([], seed=0))
+    assert r.logprob == {"answer": [-3.0, 2], "output": [-3.75, 4], "found": True} and asked[1]["logprobs"] is True
+    silent, _ = fake_client(None)
+    with pytest.raises(SystemExit, match="returned no log-probabilities"):
+        asyncio.run(LLM(model.model, silent, logprobs=True).chat([], seed=0))
 
 
 def empty_then(replies):

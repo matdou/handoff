@@ -1,5 +1,7 @@
 # Paper results: learning from the teacher, and the teacher on demand
 
+> **These numbers are being redone.** Everything on this page comes from commit `9550536`, which ran tasks in batches of 16: a batch only read what earlier batches had stored. The code no longer has batches: the stream runs as if one task at a time, and a task reads what every task before it left (see the [README](../README.md#reasoningbank)). The 72 runs are being made again that way; until this note goes, the numbers and the description of the runs below are the earlier ones.
+
 Teacher `teacher_proxy` and student `student_gemma_think`, both with thinking on. DDXPlus (1,764 tasks) and BFCL multi-turn (800 tasks), seeds 0, 1 and 2. This page has the numbers behind the paper's Tables 1–3 and Figure 1, the commands that produce them, and where the rows are. The appendix's numbers are in [PAPER_APPENDIX.md](PAPER_APPENDIX.md).
 
 - **Part 1, a fixed handoff (Table 1).** The teacher works on the first 50% of the stream, then the memory is frozen and the student answers the last 50% alone. The conditions differ in who answers, judges and writes the memory on the first 50%:
@@ -144,18 +146,18 @@ One run per condition, benchmark and seed: 12 × 2 × 3 = 72 runs.
 
 ## Commands
 
-Settings (every new shell, before `sbatch`) are those of [Q3_A_FULL_RUNS.md](Q3_A_FULL_RUNS.md#settings-every-new-shell-before-sbatch).
+Settings (every new shell, before `sbatch`) are those of `docs/Q3_A_FULL_RUNS.md` (removed with the earlier write-ups; in the history, up to commit `9550536`).
 
 ### Smoke test
 
-Any condition runs on its first tasks with `--limit`. On demand needs more than one batch of 16 tasks to do anything: every task of the first batch is new.
+Any condition runs on its first tasks with `--limit`.
 
 ```bash
 sbatch -t 2:00:00 --gres=gpu:A6000:2 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch student_gemma_think,teacher_proxy \
   uv run --no-sync python -m handoff.run --condition q3a_on_demand --student student_gemma_think --teacher teacher_proxy --benchmark ddxplus --limit 48
 ```
 
-The log ends with a `done:` line, `on demand: ... of 48 tasks were new`, a `shadow` line and two `agrees` lines. `q3a_at_random` prints `at random: 6 of 48 tasks were drawn` instead.
+The log ends with a `done:` line, `on demand: ... of 48 tasks were new`, a `shadow` line and two `agrees` lines. `q3a_at_random` prints `at random: 4 of 48 tasks were drawn` instead.
 
 ### Full runs
 

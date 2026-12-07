@@ -89,10 +89,10 @@ echo $HANDOFF_RESULTS $VLLM_CACHE_ROOT $HF_DATASETS_CACHE   # all three must sta
 ```bash
 for B in ddxplus bfcl; do
 sbatch -t 2:00:00 --gres=gpu:A6000:2 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch student_gemma_think,teacher_proxy \
-  uv run --no-sync python -m handoff.run --condition q1_frozen --student student_gemma_think --teacher teacher_proxy --benchmark $B --limit 6
+  uv run --no-sync python -m handoff.run --condition q3a_on_demand_teacher_no_memory --student student_gemma_think --teacher teacher_proxy --benchmark $B --limit 6
 done
 ```
-This is a short Q1 run: the teacher learns on 3 tasks, then the student answers the next 3 using the teacher's memory. It needs two GPUs, one for each model. It checks that everything works and shows how long the full runs will take. Each `slurm-<jobid>.out` should end with `done: accuracy ..., first half ..., second half ...`.
+This is a short run of the paper's method: the teacher works on the tasks that are new to the memory, and the student answers the others with the notes. It needs two GPUs, one for each model. It checks that everything works and shows how long the full runs will take. Each `slurm-<jobid>.out` should end with `done: accuracy ..., first half ..., second half ...`.
 
 ## Is this safe?
 

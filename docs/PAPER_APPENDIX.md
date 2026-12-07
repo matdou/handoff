@@ -1,5 +1,7 @@
 # Paper appendix: the handoff sweep, and the cut-off set by hand
 
+> **These numbers are being redone.** Everything on this page comes from commit `9550536`, which ran tasks in batches of 16: a batch only read what earlier batches had stored. The code no longer has batches: the stream runs as if one task at a time, and a task reads what every task before it left (see the [README](../README.md#reasoningbank)). The 72 runs are being made again that way; until this note goes, the numbers and the description of the runs below are the earlier ones.
+
 The numbers behind the paper's appendix. Same models, benchmarks and seeds as [PAPER_RESULTS.md](PAPER_RESULTS.md) (teacher `teacher_proxy`, student `student_gemma_think`, DDXPlus and BFCL, seeds 0, 1 and 2), and the same definitions:
 
 - **A gain** is the difference between two runs of the same seed, task by task, in points.

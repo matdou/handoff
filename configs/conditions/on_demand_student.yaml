@@ -1,0 +1,8 @@
+# Ablation of the method's teacher: the same trigger without it. The student answers, judges its own answer and
+# writes the memory items (as in full_stream_student) only on the tasks the trigger finds new; it answers the others
+# with the items it retrieves, and those leave no memory.
+name: on_demand_student
+on_demand: true
+phase1: {actors: [student], judge: student, extractor: student, learn: true}
+phase2: {actors: [student], learn: false}
+memory: true

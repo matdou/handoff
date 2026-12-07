@@ -301,6 +301,31 @@ def test_failed_request_fails_only_that_task(tmp_path, monkeypatch):
         assert run.read_rows(out_dir / "errors.jsonl") == failed
 
 
+def test_the_student_alone_on_demand_learns_only_from_the_new_tasks(tmp_path, monkeypatch):
+    """on_demand_student (Student + RB on demand): the same trigger, without a teacher. The student answers, judges its
+    answer and writes notes only on the tasks the reranker finds new, the first of each diagnosis here as with the
+    teacher on demand, and answers the others with those notes, leaving none. The run needs no --teacher."""
+    monkeypatch.setenv("HANDOFF_RESULTS", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["run", "--condition", "on_demand_student", "--student", "student_gemma_think",
+                                      "--benchmark", "ddxplus", "--limit", "120"])
+    llm = use_fakes(monkeypatch)
+    monkeypatch.setattr(run, "Embedder", lambda model: TypeEmbedder(llm.gold_by_profile))
+    asyncio.run(run.main())
+
+    items = tmp_path / "on_demand_student_student_gemma_think_ddxplus_seed0_limit120" / "items.jsonl"
+    rows = sorted(run.read_rows(items), key=lambda r: r["idx"])
+    golds = [r["gold"] for r in rows]
+    assert [r["new"] for r in rows] == [gold not in golds[:i] for i, gold in enumerate(golds)]
+    assert any(r["new"] for r in rows[60:]) and not all(r["new"] for r in rows[60:])
+    for r in rows:
+        assert r["actor_model"] == "student_gemma_think" and "shadow" not in r
+        if r["new"]:
+            assert r["judge"]["model"] == r["extractor"]["model"] == "student_gemma_think" and r["extractor"]["items"] == [ITEM]
+        else:
+            assert r["judge"] is None and r["extractor"] is None
+            assert rows[r["memory_from"][0]]["new"] and rows[r["memory_from"][0]]["gold"] == r["gold"]
+
+
 def test_saved_embeddings_are_read_instead_of_loading_the_embedder(tmp_path, monkeypatch):
     """With $HANDOFF_EMBEDDINGS, a run reads the vectors handoff.embed saved there instead of loading the embedder,
     and retrieves exactly what the embedder itself would give; a missing file, or one made with another model, stops

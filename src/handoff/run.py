@@ -16,10 +16,10 @@ the student with them, the judge labels both answers and the student's extractor
 teacher's; the student's attempt is in "shadow".
 A condition with a phase 2 shares the stream between the two phases: phase 1's roles work on some tasks, and phase 2's
 (the student alone) answer the others with the memory items, and nothing is learned from those.
-- On demand (q3a_on_demand_teacher_no_memory), phase 1 gets the tasks that are new. The memory config's trigger
-  decides: a reranker reads the task and its closest stored task (the one retrieval picks), and the task is new unless
-  it says yes, or when nothing is stored yet. The row's "new" says which way its task went, and "trigger" what the
-  reranker read and its probability of yes.
+- On demand (q3a_on_demand_teacher_no_memory, and on_demand_student without the teacher), phase 1 gets the tasks that
+  are new. The memory config's trigger decides: a reranker reads the task and its closest stored task (the one
+  retrieval picks), and the task is new unless it says yes, or when nothing is stored yet. The row's "new" says which
+  way its task went, and "trigger" what the reranker read and its probability of yes.
 With $HANDOFF_EMBEDDINGS set, a run reads the embeddings `python -m handoff.embed` saved there instead of loading the
 embedder. Rerunning the same command resumes: tasks that already have a row are skipped.
 """

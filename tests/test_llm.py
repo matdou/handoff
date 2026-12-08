@@ -172,3 +172,34 @@ def test_chat_without_completion_tokens():
     client = NS(chat=NS(completions=NS(create=create)))
     r = asyncio.run(LLM(load(ModelConfig, "models", "teacher_flash_38_vertex"), client).chat([], seed=0))
     assert (r.text, r.out_tokens, r.reasoning_tokens) == ("", 79, 79)
+
+
+def empty_then(replies):
+    """A client whose replies are, in turn: None (a choice with no message, as Agent Platform sometimes sends) or a text."""
+    from types import SimpleNamespace as NS
+    seeds = []
+
+    async def create(**kwargs):
+        seeds.append(kwargs.get("seed"))
+        text = replies[min(len(seeds), len(replies)) - 1]
+        usage = NS(prompt_tokens=18, completion_tokens=3, total_tokens=97, completion_tokens_details=None)
+        message = None if text is None else NS(content=text)
+        return NS(usage=usage, choices=[NS(finish_reason="stop" if text else "other", message=message)])
+
+    return NS(chat=NS(completions=NS(create=create))), seeds
+
+
+def test_reply_without_message_is_asked_again_with_another_seed():
+    import asyncio
+    client, seeds = empty_then([None, "391"])
+    r = asyncio.run(LLM(load(ModelConfig, "models", "teacher_flash_38_vertex"), client).chat([], seed=5))
+    assert r.text == "391" and seeds == [5, 6]
+
+
+def test_reply_that_stays_without_message_is_empty_text():
+    import asyncio
+    from handoff.llm import EMPTY_REPLY_TRIES
+    client, seeds = empty_then([None])
+    r = asyncio.run(LLM(load(ModelConfig, "models", "teacher_flash_38_vertex"), client).chat([], seed=0))
+    assert (r.text, r.finish_reason, r.out_tokens) == ("", "other", 79)
+    assert len(seeds) == EMPTY_REPLY_TRIES

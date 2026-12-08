@@ -39,6 +39,7 @@ BACKENDS = {
     "vertex": Backend(base_url="https://aiplatform.googleapis.com/v1/projects/{project}/locations/global/endpoints/openapi",
                       key_env=None, max_retries=8, seed=True),
 }
+EMPTY_REPLY_TRIES = 3  # requests per call while the reply has no message (see LLM.chat)
 
 
 @dataclass
@@ -120,13 +121,26 @@ class LLM:
         """`max_tokens` replaces the model's own output cap for this call."""
         backend = BACKENDS[self.model.backend]
         start = time.time()
-        r = await self.client.chat.completions.create(
-            model=self.model.model_id,  # vLLM registers the weights under their HF id, so all their configs share a server
-            messages=messages,
-            max_tokens=max_tokens or self.model.max_tokens,
-            **({"seed": seed} if backend.seed else {}),
-            extra_body=self.model.sampling,
-        )
+        # Agent Platform sometimes answers with a choice that has no message (an empty candidate). Ask again, with
+        # another seed (the same one could give the same empty reply); if it stays empty, the reply is empty text, so
+        # that task fails instead of the run.
+        for attempt in range(EMPTY_REPLY_TRIES):
+            r = await self.client.chat.completions.create(
+                model=self.model.model_id,  # vLLM registers the weights under their HF id, so all their configs share a server
+                messages=messages,
+                max_tokens=max_tokens or self.model.max_tokens,
+                **({"seed": seed + attempt} if backend.seed else {}),
+                extra_body=self.model.sampling,
+            )
+            if r.choices and r.choices[0].message is not None:
+                break
+            print(f"{self.model.name}: reply without a message (finish_reason "
+                  f"{r.choices[0].finish_reason if r.choices else None}), asking again")
+        if not (r.choices and r.choices[0].message is not None):
+            spent = (r.usage.total_tokens - r.usage.prompt_tokens) if r.usage else 0  # thinking, with no answer
+            return Response(text="", in_tokens=r.usage.prompt_tokens if r.usage else 0, out_tokens=spent,
+                            reasoning_tokens=spent, latency_s=round(time.time() - start, 2),
+                            finish_reason=(r.choices[0].finish_reason if r.choices else None) or "empty")
         message = r.choices[0].message
         details = r.usage.completion_tokens_details
         # Gemini leaves thinking out of completion_tokens and only counts it in total_tokens (0 for vLLM).

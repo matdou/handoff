@@ -1,53 +1,112 @@
 # handoff
 
-Code of "MaC&TTD: Memory-Aware Cascading and Test-Time Distillation" (Scaling LLMs, Columbia, Fall 2026). A small model, the student (Gemma 4 E4B), serves a stream of tasks with a memory of notes that follows [ReasoningBank](https://github.com/google-research/reasoning-bank). A large model, the teacher (Gemma 4 31B), is called only on the tasks the memory does not cover, and each of those tasks leaves notes for the student. Both run with vLLM on Columbia's Insomnia cluster. Benchmarks: DDXPlus and BFCL multi-turn, three seeded streams each.
+Code of "MaC&TTD: Memory-Aware Cascading and Test-Time Distillation" (Scaling LLMs, Columbia, Fall 2026). A small model, the student (Gemma 4 E4B), serves a stream of tasks with a memory of notes that follows [ReasoningBank](https://github.com/google-research/reasoning-bank). A large model, the teacher (Gemma 4 31B), is called only on the tasks the memory does not cover, and each of those tasks leaves notes for the student. Both run with vLLM on Columbia's Insomnia cluster. Benchmarks: DDXPlus and BFCL multi-turn, three seeded streams each. The paper's tables are in [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md).
 
-## Getting started
+## Setup
 
-1. **VPN.** Connect to the Columbia VPN: see [docs/VPN.md](docs/VPN.md).
+Once per person. Everything runs on the cluster; the laptop only submits jobs.
+
+1. **VPN.** Connect to the Columbia VPN ([docs/VPN.md](docs/VPN.md)).
 2. **SSH.** Add this to `~/.ssh/config`, then check that `ssh insomnia` logs you in:
    ```
    Host insomnia
        HostName insomnia.rcs.columbia.edu
        User <uni>
    ```
-3. **Get the code onto the cluster** (in your home, which is fine for code):
+3. **Clone** into your home on the cluster (fine for code, not for models: the home quota is ~50GB):
    ```bash
    ssh insomnia
-   git clone https://github.com/matdou/handoff.git ~/handoff
+   git clone git@github.com:matdou/handoff.git ~/handoff
    ```
-   The repo is private: when git asks for a password, use a GitHub [personal access token](https://github.com/settings/tokens) (or add an SSH key from Insomnia to your GitHub account and clone with `git@github.com:matdou/handoff.git`).
-4. **Setup** (~1h the first time): installs uv, the Python environment, the student, the teacher, the embedder and the reranker into your class folder (`/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`). Your home has a ~50GB quota, so nothing big goes there. Run it again after pulling a change to `pyproject.toml`.
+   The repo is private: add an SSH key from Insomnia to your GitHub account, or clone over HTTPS with a [personal access token](https://github.com/settings/tokens) as the password.
+4. **Environment.** Every session on the cluster starts with:
    ```bash
    cd ~/handoff && source infra/env.sh
+   ```
+   It puts the venv, the models and the results in your class folder (`/insomnia001/depts/edu/COMSE6998_008_2026_3/<uni>`, `$HANDOFF_ROOT`), and sets the Slurm defaults (`-A edu -p short --qos=free`).
+5. **Install** (one job, ~1h): uv, the Python environment, and the four models at their pinned revisions (student, teacher, embedder, reranker).
+   ```bash
    sbatch infra/slurm/setup.sbatch
    ```
-5. **Try the method** on the first 48 tasks of a stream (two GPUs, one per model; vLLM alone can take 30–40+ min to start on a node with cold caches):
+   Wait for it with `squeue -u $USER`; its log is `slurm-<job id>.out`, and its last line prints the torch and vLLM versions. Run it again after a change to `pyproject.toml`.
+6. **Smoke test**: the method on the first 48 tasks of a stream (two GPUs, one server per model; vLLM can take 30–40+ min to start on a node with cold caches):
    ```bash
-   source infra/env.sh
    sbatch -t 2:00:00 --gres=gpu:A6000:2 --exclude=ins082,ins091 infra/slurm/serve_and_run.sbatch student_gemma_think,teacher_proxy \
      uv run --no-sync python -m handoff.run --condition q3a_on_demand_teacher_no_memory --student student_gemma_think --teacher teacher_proxy --benchmark ddxplus --limit 48
    ```
-   Check on it with `squeue -u $USER`. Results land in `$HANDOFF_RESULTS/<run>/items.jsonl` (one row per task; a limited run writes to its own `..._limit48` directory). If a job stops, submitting the same command again resumes it.
+   The rows land in `$HANDOFF_RESULTS/q3a_on_demand_teacher_no_memory_teacher_proxy_student_gemma_think_ddxplus_seed0_limit48/items.jsonl`, one per task, and the end of the log prints the accuracy.
 
-Jobs run entirely on the cluster, so you can close your laptop once they're submitted.
+[docs/INSOMNIA.md](docs/INSOMNIA.md) has the cluster's rules and pitfalls (GPUs, full class volume, bad nodes).
 
-## The paper's runs
+## Reproduce the paper
 
-Every run is one condition on one benchmark (`ddxplus`, `bfcl`) and one seed (0, 1, 2): the command above without `--limit`, with `--seed`. A run only uses the models of its roles, so a run of the student alone or the teacher alone needs one server and one GPU.
+54 runs: 9 conditions × 2 benchmarks (`ddxplus`, `bfcl`) × 3 seeds (0, 1, 2). Each run is one job.
 
-| Condition (`configs/conditions/`) | In the paper |
-|---|---|
-| `no_memory_student` | Student |
-| `full_stream_student` | Student + own memory: ReasoningBank with the student in every role |
-| `no_memory_teacher` | Teacher |
-| `q3a_on_demand_teacher_no_memory` | MaC&TTD (ours) |
-| `on_demand_student` | Ablation of the teacher: the same trigger, the student writes its own notes |
-| `no_memory_student_confidence` | The student's pass that records its confidence; the Cascade row is read from it and `no_memory_teacher` |
-| `q3a_unsure_probability`, `q3a_unsure_stated` | Ablation of the trigger: the student's confidence instead (run `no_memory_student_confidence` first, they read their cut from it) |
-| `q3a_at_random_teacher_no_memory` | Ablation of the trigger: as many tasks, drawn at random |
+| Condition (`configs/conditions/`) | Models (one GPU each) | In the paper |
+|---|---|---|
+| `no_memory_student` | student | Student |
+| `full_stream_student` | student | Student + own memory (ReasoningBank, the student in every role) |
+| `no_memory_teacher` | teacher | Teacher |
+| `q3a_on_demand_teacher_no_memory` | student, teacher | MaC&TTD (ours) |
+| `no_memory_student_confidence` | student | Cascade (with `no_memory_teacher`); sets the thresholds of the two below |
+| `on_demand_student` | student | Table V: own notes |
+| `q3a_unsure_stated`, `q3a_unsure_probability` | student, teacher | Table VI: stated confidence, answer probability |
+| `q3a_at_random_teacher_no_memory` | student, teacher | Table VI: at random |
 
-The paper's runs read the embeddings from files made once per benchmark, so every run of a benchmark gets the same vectors: `python -m handoff.embed --benchmark <name> --embedder embedder_qwen` (in a GPU job) writes them under `$HANDOFF_EMBEDDINGS`, and a run with `$HANDOFF_EMBEDDINGS` set reads them instead of loading the embedder.
+**1. Embeddings** (one job, under an hour): every task of each benchmark embedded once, so every run reads the same vectors.
+```bash
+cd ~/handoff && source infra/env.sh
+export HANDOFF_EMBEDDINGS=$HANDOFF_ROOT/embeddings
+sbatch -t 1:00:00 --gres=gpu:A6000:1 --mem=32G --exclude=ins082,ins091 --wrap \
+  '. infra/env.sh && for B in ddxplus bfcl; do uv run --no-sync python -m handoff.embed --benchmark $B --embedder embedder_qwen; done'
+```
+It writes `$HANDOFF_EMBEDDINGS/ddxplus_embedder_qwen.npz` and `bfcl_embedder_qwen.npz`.
+
+**2. A helper** that submits one run (paste it into the shell; it needs `HANDOFF_EMBEDDINGS` exported as above):
+```bash
+run() {  # run <condition> <benchmark> <seed> <servers: student_gemma_think, teacher_proxy, or both comma-separated>
+  local gpus=$(tr , '\n' <<< "$4" | wc -l)
+  sbatch -J "$1_$2_$3" -t 12:00:00 --gres=gpu:A6000:$gpus --mem=$((16 + 16 * gpus))G --exclude=ins082,ins091 \
+    infra/slurm/serve_and_run.sbatch "$4" uv run --no-sync python -m handoff.run \
+    --condition "$1" --student student_gemma_think --teacher teacher_proxy --benchmark "$2" --seed "$3"
+}
+```
+
+**3. The runs.**
+```bash
+for B in ddxplus bfcl; do for S in 0 1 2; do
+  run no_memory_student $B $S student_gemma_think
+  run full_stream_student $B $S student_gemma_think
+  run no_memory_teacher $B $S teacher_proxy
+  run q3a_on_demand_teacher_no_memory $B $S student_gemma_think,teacher_proxy
+  run no_memory_student_confidence $B $S student_gemma_think
+  run on_demand_student $B $S student_gemma_think
+  run q3a_at_random_teacher_no_memory $B $S student_gemma_think,teacher_proxy
+done; done
+```
+
+**4. The unsure runs**, once the `no_memory_student_confidence` run of the same benchmark and seed is complete (they read their threshold from it, and stop at once without it):
+```bash
+for B in ddxplus bfcl; do for S in 0 1 2; do
+  run q3a_unsure_stated $B $S student_gemma_think,teacher_proxy
+  run q3a_unsure_probability $B $S student_gemma_think,teacher_proxy
+done; done
+```
+
+**5. Until every run is complete.** A run is complete when its `items.jsonl` has a row for every task (DDXPlus 1,764, BFCL 800) and none has an `"error"` key. When a job ends first (the 12-hour limit, a stopped job) or a request failed, submit the same `run ...` line again: the run resumes where it stopped, retries the failed tasks, and reads the same memory as a run made in one go. To count rows and errors per run:
+```bash
+for D in $HANDOFF_RESULTS/*_seed[012]; do echo "$(wc -l < $D/items.jsonl) $(grep -c '"error": ' $D/items.jsonl) ${D##*/}"; done
+```
+Tip: free jobs wait long for 12 hours of GPU. With `--time-min=1:30:00 --dependency=singleton` added to `sbatch`, Slurm starts a job in any free gap of 1.5 hours or more, and the same `run` line submitted several times queues slices that run one after another under the same job name.
+
+**6. From the rows to the tables.** A run's directory is `$HANDOFF_RESULTS/<condition>_<models>_<benchmark>_seed<seed>`, and each row of its `items.jsonl` is one task:
+- **Accuracy**: the mean of `correct` over a stream, then over the three streams. **±**: one standard error, clustered by the tasks of one type in one stream (DDXPlus: the diagnosis, `gold`; BFCL: the scenario, the number at the end of `task_id`, which its four variants share).
+- **Teacher calls**: the share of rows with `new` true (`drawn` at random, `unsure` for the unsure runs).
+- **Tokens**: the sum of every `tokens` field of the rows (the answer, and `judge`, `extractor`, `shadow`, `confidence` when present), by the model that made them.
+- **Cascade**: on each stream, the `no_memory_student_confidence` rows with the lowest `confidence.probability`, as many as MaC&TTD sends to the teacher on that stream, take the `no_memory_teacher` row's `correct`; the others keep their own.
+- **Own notes** and **No notes** (Table V): MaC&TTD's `new` tasks take the `no_memory_teacher` row's `correct`, the others the `on_demand_student` row's (own notes) or the `no_memory_student` row's (no notes).
+
+The script that writes the paper's numbers (`paper_v3/generated/numbers.tex`) is not in this repository.
 
 ## How a run works
 
@@ -73,4 +132,4 @@ The paper's runs read the embeddings from files made once per benchmark, so ever
 - [docs/INSOMNIA.md](docs/INSOMNIA.md): cluster rules and gotchas (account, GPUs, storage, bad nodes).
 - [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
 - [docs/GEMINI.md](docs/GEMINI.md): a teacher on Gemini through Agent Platform (`backend: vertex`, e.g. `teacher_flash_38_vertex`), not used by the paper's runs.
-- [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), [docs/PAPER_APPENDIX.md](docs/PAPER_APPENDIX.md): the numbers of an earlier version of the paper (the teacher on the first part of the stream, or on demand by a cut-off on similarity). Its conditions are no longer in the code: they are in the history, up to commit `9550536`, with the write-ups of the experiments before it.
+- [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), [docs/PAPER_APPENDIX.md](docs/PAPER_APPENDIX.md): the paper's tables and its worked example. The conditions of earlier versions of the paper are in the history, up to commit `9550536`, with the write-ups of those experiments.

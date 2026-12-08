@@ -3,7 +3,8 @@
 The data tables of the paper (`paper_v3/main.tex`), in its order. Student `student_gemma_think` (Gemma 4 E4B), teacher
 `teacher_proxy` (Gemma 4 31B, 4-bit), both with thinking on. DDXPlus (1,764 tasks a stream) and BFCL V4 multi-turn
 (800 tasks a stream), three streams (seeds 0, 1, 2). How to make the runs: [README](../README.md#reproduce-the-paper).
-The worked example of the paper's appendix is in [PAPER_APPENDIX.md](PAPER_APPENDIX.md).
+The worked example of the paper's appendix is in [PAPER_APPENDIX.md](PAPER_APPENDIX.md), and every run's measures,
+beyond what the paper shows, in [PAPER_RESULTS_FULL.md](PAPER_RESULTS_FULL.md).
 
 - **Accuracy**: % of tasks whose served answer is correct, mean of the three streams. **±**: one standard error,
   with the tasks of one type in one stream as a cluster (147 clusters on DDXPlus, 600 on BFCL).
@@ -46,19 +47,7 @@ the teacher's tokens as % of the Teacher row's.
 | **MaC&TTD (ours)** | -- | 13.9 | -- | -- | -- |
 | Teacher | 63.6 ± 1.4 | 100 | n/a | 50.21 / 2.76 | 100% |
 
-## Table II. BFCL by variant of a scenario
-
-Accuracy (%) on the 200 tasks of each variant, and the % of them the trigger sends to the teacher (means of
-three streams).
-
-| Variant | Student | Student + own memory | MaC&TTD | Teacher | Teacher calls (%) |
-|---|:-:|:-:|:-:|:-:|:-:|
-| Base task | 55.3 | 60.3 | -- | 76.0 | 13.8 |
-| Function withheld | 46.5 | 44.7 | -- | 70.2 | 12.7 |
-| Parameter missing | 46.7 | 42.8 | -- | 57.3 | 14.2 |
-| Long results | 33.7 | 34.5 | -- | 50.8 | 14.8 |
-
-## Table III. The last 10% of the stream
+## Table II. The last 10% of the stream
 
 Accuracy as in Table I, and the teacher's share of the tasks and of the Teacher row's tokens on that part.
 
@@ -82,7 +71,7 @@ Accuracy as in Table I, and the teacher's share of the tasks and of the Teacher 
 | **MaC&TTD (ours)** | -- | 0.8 | -- |
 | Teacher | 67.5 ± 3.1 | 100 | 100% |
 
-## Table IV. Is the student learning?
+## Table III. Is the student learning?
 
 Accuracy (%) on the tasks the student answers alone under MaC&TTD (93.4% of DDXPlus, 86.1% of BFCL): the
 same tasks in every row, the Teacher included. Gain: over the Student on those tasks, in points.
@@ -94,7 +83,7 @@ same tasks in every row, the Teacher included. Gain: over the Student on those t
 | **Student in MaC&TTD** | 72.6 ± 3.0 | +7.2 ± 2.1 | -- | -- |
 | Teacher | 73.2 ± 2.9 | +7.8 ± 1.6 | 63.7 ± 1.4 | +18.4 ± 1.5 |
 
-## Table V. Ablation of the distillation: what the student reads
+## Table IV. Ablation of the distillation: what the student reads
 
 Every row uses the same trigger, so the teacher answers the same new tasks. Accuracy (%) on all tasks. Own notes and
 no notes are assembled from two runs: the Teacher row's answers on the new tasks, and on the others the answers of
@@ -106,7 +95,7 @@ no notes are assembled from two runs: the Teacher row's answers on the new tasks
 | Own notes | written by the student alone | -- | -- |
 | No notes | none: cascading only | 65.9 ± 2.8 | 47.8 ± 1.4 |
 
-## Table VI. Ablation of the trigger
+## Table V. Ablation of the trigger
 
 Each row decides differently which tasks go to the teacher, and distils them as MaC&TTD does. Calls: % of tasks the
 teacher answers. Wait: seconds to the answer of a task sent to the teacher. Conditions: stated confidence
@@ -120,7 +109,7 @@ teacher answers. Wait: seconds to the answer of a task sent to the teacher. Cond
 | Answer probability | its token probabilities | a threshold | after the student | -- | -- | -- | -- | -- |
 | At random | nothing | the share | at once | 6.6 | -- | -- | 13.9 | -- |
 
-## Table VII. What the retrieved notes do to the student
+## Table VI. What the retrieved notes do to the student
 
 DDXPlus tasks the student answers alone under MaC&TTD. Tasks: % of those tasks. No memory: the Student row's accuracy
 (%) on them; with the notes: the student's under MaC&TTD; change: the difference in points.

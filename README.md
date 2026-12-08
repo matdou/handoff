@@ -1,6 +1,6 @@
 # handoff
 
-Code of "MaC&TTD: Memory-Aware Cascading and Test-Time Distillation" (Scaling LLMs, Columbia, Fall 2026). A small model, the student (Gemma 4 E4B), serves a stream of tasks with a memory of notes that follows [ReasoningBank](https://github.com/google-research/reasoning-bank). A large model, the teacher (Gemma 4 31B), is called only on the tasks the memory does not cover, and each of those tasks leaves notes for the student. Both run with vLLM on Columbia's Insomnia cluster. Benchmarks: DDXPlus and BFCL multi-turn, three seeded streams each. The paper's tables are in [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md).
+Code of "MaC&TTD: Memory-Aware Cascading and Test-Time Distillation" (Scaling LLMs, Columbia, Fall 2026). A small model, the student (Gemma 4 E4B), serves a stream of tasks with a memory of notes that follows [ReasoningBank](https://github.com/google-research/reasoning-bank). A large model, the teacher (Gemma 4 31B), is called only on the tasks the memory does not cover, and each of those tasks leaves notes for the student. Both run with vLLM on Columbia's Insomnia cluster. Benchmarks: DDXPlus and BFCL multi-turn, three seeded streams each. The paper's tables are in [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), and every run's measures in [docs/PAPER_RESULTS_FULL.md](docs/PAPER_RESULTS_FULL.md).
 
 ## Setup
 
@@ -49,9 +49,9 @@ Once per person. Everything runs on the cluster; the laptop only submits jobs.
 | `no_memory_teacher` | teacher | Teacher |
 | `q3a_on_demand_teacher_no_memory` | student, teacher | MaC&TTD (ours) |
 | `no_memory_student_confidence` | student | Cascade (with `no_memory_teacher`); sets the thresholds of the two below |
-| `on_demand_student` | student | Table V: own notes |
-| `q3a_unsure_stated`, `q3a_unsure_probability` | student, teacher | Table VI: stated confidence, answer probability |
-| `q3a_at_random_teacher_no_memory` | student, teacher | Table VI: at random |
+| `on_demand_student` | student | Table IV: own notes |
+| `q3a_unsure_stated`, `q3a_unsure_probability` | student, teacher | Table V: stated confidence, answer probability |
+| `q3a_at_random_teacher_no_memory` | student, teacher | Table V: at random |
 
 **1. Embeddings** (one job, under an hour): every task of each benchmark embedded once, so every run reads the same vectors.
 ```bash
@@ -104,7 +104,7 @@ Tip: free jobs wait long for 12 hours of GPU. With `--time-min=1:30:00 --depende
 - **Teacher calls**: the share of rows with `new` true (`drawn` at random, `unsure` for the unsure runs).
 - **Tokens**: the sum of every `tokens` field of the rows (the answer, and `judge`, `extractor`, `shadow`, `confidence` when present), by the model that made them.
 - **Cascade**: on each stream, the `no_memory_student_confidence` rows with the lowest `confidence.probability`, as many as MaC&TTD sends to the teacher on that stream, take the `no_memory_teacher` row's `correct`; the others keep their own.
-- **Own notes** and **No notes** (Table V): MaC&TTD's `new` tasks take the `no_memory_teacher` row's `correct`, the others the `on_demand_student` row's (own notes) or the `no_memory_student` row's (no notes).
+- **Own notes** and **No notes** (Table IV): MaC&TTD's `new` tasks take the `no_memory_teacher` row's `correct`, the others the `on_demand_student` row's (own notes) or the `no_memory_student` row's (no notes).
 
 The script that writes the paper's numbers (`paper_v3/generated/numbers.tex`) is not in this repository.
 
@@ -132,4 +132,5 @@ The script that writes the paper's numbers (`paper_v3/generated/numbers.tex`) is
 - [docs/INSOMNIA.md](docs/INSOMNIA.md): cluster rules and gotchas (account, GPUs, storage, bad nodes).
 - [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
 - [docs/GEMINI.md](docs/GEMINI.md): a teacher on Gemini through Agent Platform (`backend: vertex`, e.g. `teacher_flash_38_vertex`), not used by the paper's runs.
-- [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), [docs/PAPER_APPENDIX.md](docs/PAPER_APPENDIX.md): the paper's tables and its worked example. The conditions of earlier versions of the paper are in the history, up to commit `9550536`, with the write-ups of those experiments.
+- [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), [docs/PAPER_APPENDIX.md](docs/PAPER_APPENDIX.md): the paper's tables and its worked example.
+- [docs/PAPER_RESULTS_FULL.md](docs/PAPER_RESULTS_FULL.md): every run of the paper, finished or queued, with every measure the rows hold (accuracy by seed and part of the stream, tokens, requests, time, the memory, which tasks a trigger picks). The conditions of earlier versions of the paper are in the history, up to commit `9550536`, with the write-ups of those experiments.

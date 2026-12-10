@@ -6,8 +6,8 @@ The data tables of the paper (`paper_v3/main.tex`), in its order. Student `stude
 The worked example of the paper's appendix is in [PAPER_APPENDIX.md](PAPER_APPENDIX.md), and every run's measures,
 beyond what the paper shows, in [PAPER_RESULTS_FULL.md](PAPER_RESULTS_FULL.md).
 
-- **Accuracy**: % of tasks whose served answer is correct, mean of the three streams. **±**: one standard error,
-  with the tasks of one type in one stream as a cluster (147 clusters on DDXPlus, 600 on BFCL).
+- **Accuracy**: % of tasks whose served answer is correct, mean of the three streams. **±**: the standard
+  deviation over the three streams; for a difference between two rows, of the three streams' differences.
 - **Teacher calls**: % of the tasks the teacher answers.
 - **--**: the runs are not finished yet. **n/a**: does not apply.
 - Numbers as of 2026-12-07, when MaC&TTD on BFCL had 197 / 331 / 339 of its 800 tasks done in the three streams.
@@ -31,21 +31,21 @@ the teacher's tokens as % of the Teacher row's.
 
 | System | Accuracy (%) | Teacher calls (%) | Student tokens in / out (M) | Teacher tokens in / out (M) | Teacher tokens (%) |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Student | 65.0 ± 2.9 | n/a | 0.88 / 1.59 | n/a | n/a |
-| Student + own memory | 69.3 ± 3.1 | n/a | 4.07 / 4.80 | n/a | n/a |
+| Student | 65.0 ± 0.5 | n/a | 0.88 / 1.59 | n/a | n/a |
+| Student + own memory | 69.3 ± 0.2 | n/a | 4.07 / 4.80 | n/a | n/a |
 | Cascade | -- | -- | -- | -- | -- |
-| **MaC&TTD (ours)** | 72.5 ± 3.0 | 6.6 | 1.47 / 1.69 | 0.19 / 0.35 | 21% |
-| Teacher | 73.2 ± 2.9 | 100 | n/a | 0.88 / 1.74 | 100% |
+| **MaC&TTD (ours)** | 72.5 ± 2.5 | 6.6 | 1.47 / 1.69 | 0.19 / 0.35 | 21% |
+| Teacher | 73.2 ± 0.2 | 100 | n/a | 0.88 / 1.74 | 100% |
 
 **BFCL V4 multi-turn (800 tasks a stream)**
 
 | System | Accuracy (%) | Teacher calls (%) | Student tokens in / out (M) | Teacher tokens in / out (M) | Teacher tokens (%) |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Student | 45.5 ± 1.4 | n/a | 50.56 / 2.35 | n/a | n/a |
-| Student + own memory | 45.6 ± 1.4 | n/a | 59.49 / 4.36 | n/a | n/a |
+| Student | 45.5 ± 1.3 | n/a | 50.56 / 2.35 | n/a | n/a |
+| Student + own memory | 45.6 ± 1.3 | n/a | 59.49 / 4.36 | n/a | n/a |
 | Cascade | -- | -- | -- | -- | -- |
 | **MaC&TTD (ours)** | -- | 13.9 | -- | -- | -- |
-| Teacher | 63.6 ± 1.4 | 100 | n/a | 50.21 / 2.76 | 100% |
+| Teacher | 63.6 ± 0.5 | 100 | n/a | 50.21 / 2.76 | 100% |
 
 ## Table II. The last 10% of the stream
 
@@ -55,21 +55,21 @@ Accuracy as in Table I, and the teacher's share of the tasks and of the Teacher 
 
 | System | Accuracy (%) | Teacher calls (%) | Teacher tokens (%) |
 |---|:-:|:-:|:-:|
-| Student | 63.1 ± 3.4 | n/a | n/a |
-| Student + own memory | 69.5 ± 3.7 | n/a | n/a |
+| Student | 63.1 ± 1.7 | n/a | n/a |
+| Student + own memory | 69.5 ± 1.8 | n/a | n/a |
 | Cascade | -- | -- | -- |
-| **MaC&TTD (ours)** | 73.9 ± 3.3 | 4.7 | 16% |
-| Teacher | 71.8 ± 3.4 | 100 | 100% |
+| **MaC&TTD (ours)** | 73.9 ± 2.0 | 4.7 | 16% |
+| Teacher | 71.8 ± 2.7 | 100 | 100% |
 
 **BFCL V4 multi-turn (the last 80 tasks of a stream)**
 
 | System | Accuracy (%) | Teacher calls (%) | Teacher tokens (%) |
 |---|:-:|:-:|:-:|
-| Student | 45.4 ± 3.4 | n/a | n/a |
-| Student + own memory | 47.1 ± 3.4 | n/a | n/a |
+| Student | 45.4 ± 5.1 | n/a | n/a |
+| Student + own memory | 47.1 ± 2.9 | n/a | n/a |
 | Cascade | -- | -- | -- |
 | **MaC&TTD (ours)** | -- | 0.8 | -- |
-| Teacher | 67.5 ± 3.1 | 100 | 100% |
+| Teacher | 67.5 ± 4.3 | 100 | 100% |
 
 ## Table III. Is the student learning?
 
@@ -78,10 +78,10 @@ same tasks in every row, the Teacher included. Gain: over the Student on those t
 
 | Who answers | DDXPlus accuracy | DDXPlus gain | BFCL accuracy | BFCL gain |
 |---|:-:|:-:|:-:|:-:|
-| Student | 65.4 ± 2.9 | n/a | 45.3 ± 1.5 | n/a |
-| Student + own memory | 69.5 ± 3.1 | +4.1 ± 1.7 | 45.4 ± 1.4 | +0.1 ± 1.2 |
-| **Student in MaC&TTD** | 72.6 ± 3.0 | +7.2 ± 2.1 | -- | -- |
-| Teacher | 73.2 ± 2.9 | +7.8 ± 1.6 | 63.7 ± 1.4 | +18.4 ± 1.5 |
+| Student | 65.4 ± 0.5 | n/a | 45.3 ± 2.2 | n/a |
+| Student + own memory | 69.5 ± 0.4 | +4.1 ± 0.5 | 45.4 ± 1.1 | +0.1 ± 3.2 |
+| **Student in MaC&TTD** | 72.6 ± 2.5 | +7.2 ± 2.8 | -- | -- |
+| Teacher | 73.2 ± 0.3 | +7.8 ± 0.5 | 63.7 ± 0.9 | +18.4 ± 2.7 |
 
 ## Table IV. Ablation of the distillation: what the student reads
 
@@ -91,9 +91,9 @@ no notes are assembled from two runs: the Teacher row's answers on the new tasks
 
 | System | Notes the student reads | DDXPlus | BFCL |
 |---|:-:|:-:|:-:|
-| **MaC&TTD (ours)** | from the teacher's answers | 72.5 ± 3.0 | -- |
+| **MaC&TTD (ours)** | from the teacher's answers | 72.5 ± 2.5 | -- |
 | Own notes | written by the student alone | -- | -- |
-| No notes | none: cascading only | 65.9 ± 2.8 | 47.8 ± 1.4 |
+| No notes | none: cascading only | 65.9 ± 0.5 | 47.8 ± 1.8 |
 
 ## Table V. Ablation of the trigger
 
@@ -104,7 +104,7 @@ teacher answers. Wait: seconds to the answer of a task sent to the teacher. Cond
 
 | Trigger | Reads | To set | Teacher starts | DDXPlus calls | DDXPlus accuracy | DDXPlus wait (s) | BFCL calls | BFCL accuracy |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **Novelty in memory (ours)** | the task, the memory | nothing | at once | 6.6 | 72.5 ± 3.0 | 57 | 13.9 | -- |
+| **Novelty in memory (ours)** | the task, the memory | nothing | at once | 6.6 | 72.5 ± 2.5 | 57 | 13.9 | -- |
 | Stated confidence | the student's answer | a threshold | after the student | -- | -- | -- | -- | -- |
 | Answer probability | its token probabilities | a threshold | after the student | -- | -- | -- | -- | -- |
 | At random | nothing | the share | at once | 6.6 | -- | -- | 13.9 | -- |
@@ -116,10 +116,10 @@ DDXPlus tasks the student answers alone under MaC&TTD. Tasks: % of those tasks. 
 
 | The notes come from a task with | Tasks (%) | No memory | With the notes | Change |
 |---|:-:|:-:|:-:|:-:|
-| the same diagnosis | 85.1 | 66.2 | 76.3 | +10.1 ± 2.3 |
-| another diagnosis | 14.9 | 61.1 | 51.3 | -9.8 ± 4.7 |
+| the same diagnosis | 85.1 | 66.2 | 76.3 | +10.1 ± 4.5 |
+| another diagnosis | 14.9 | 61.1 | 51.3 | -9.8 ± 8.3 |
 
 | The answer served on that task is | Tasks (%) | No memory | With the notes | Change |
 |---|:-:|:-:|:-:|:-:|
-| right for this task | 64.8 | 80.1 | 95.4 | +15.3 ± 2.6 |
-| wrong for this task | 35.2 | 38.6 | 30.7 | -7.9 ± 3.0 |
+| right for this task | 64.8 | 80.1 | 95.4 | +15.3 ± 2.1 |
+| wrong for this task | 35.2 | 38.6 | 30.7 | -7.9 ± 1.2 |

@@ -100,7 +100,7 @@ for D in $HANDOFF_RESULTS/*_seed[012]; do echo "$(wc -l < $D/items.jsonl) $(grep
 Tip: free jobs wait long for 12 hours of GPU. With `--time-min=1:30:00 --dependency=singleton` added to `sbatch`, Slurm starts a job in any free gap of 1.5 hours or more, and the same `run` line submitted several times queues slices that run one after another under the same job name.
 
 **6. From the rows to the tables.** A run's directory is `$HANDOFF_RESULTS/<condition>_<models>_<benchmark>_seed<seed>`, and each row of its `items.jsonl` is one task:
-- **Accuracy**: the mean of `correct` over a stream, then over the three streams. **±**: one standard error, clustered by the tasks of one type in one stream (DDXPlus: the diagnosis, `gold`; BFCL: the scenario, the number at the end of `task_id`, which its four variants share).
+- **Accuracy**: the mean of `correct` over a stream, then over the three streams. **±**: the standard deviation of the three streams' accuracies (sample standard deviation, n − 1); for a difference between two rows, of the three streams' differences.
 - **Teacher calls**: the share of rows with `new` true (`drawn` at random, `unsure` for the unsure runs).
 - **Tokens**: the sum of every `tokens` field of the rows (the answer, and `judge`, `extractor`, `shadow`, `confidence` when present), by the model that made them.
 - **Cascade**: on each stream, the `no_memory_student_confidence` rows with the lowest `confidence.probability`, as many as MaC&TTD sends to the teacher on that stream, take the `no_memory_teacher` row's `correct`; the others keep their own.

@@ -10,7 +10,8 @@ beyond what the paper shows, in [PAPER_RESULTS_FULL.md](PAPER_RESULTS_FULL.md).
   deviation over the three streams; for a difference between two rows, of the three streams' differences.
 - **Teacher calls**: % of the tasks the teacher answers.
 - **--**: the runs are not finished yet. **n/a**: does not apply.
-- Numbers as of 2026-12-07, when MaC&TTD on BFCL had 197 / 331 / 339 of its 800 tasks done in the three streams.
+- Numbers as of 2026-12-11. Still running: the two confidence triggers of Table V (`q3a_unsure_stated`,
+  `q3a_unsure_probability`).
 
 ## The rows
 
@@ -33,7 +34,7 @@ the teacher's tokens as % of the Teacher row's.
 |---|:-:|:-:|:-:|:-:|:-:|
 | Student | 65.0 ± 0.5 | n/a | 0.88 / 1.59 | n/a | n/a |
 | Student + own memory | 69.3 ± 0.2 | n/a | 4.07 / 4.80 | n/a | n/a |
-| Cascade | -- | -- | -- | -- | -- |
+| Cascade | 65.0 ± 0.2 | 6.6 | 0.88 / 1.58 | 0.06 / 0.13 | 7% |
 | **MaC&TTD (ours)** | 72.5 ± 2.5 | 6.6 | 1.47 / 1.69 | 0.19 / 0.35 | 21% |
 | Teacher | 73.2 ± 0.2 | 100 | n/a | 0.88 / 1.74 | 100% |
 
@@ -43,8 +44,8 @@ the teacher's tokens as % of the Teacher row's.
 |---|:-:|:-:|:-:|:-:|:-:|
 | Student | 45.5 ± 1.3 | n/a | 50.56 / 2.35 | n/a | n/a |
 | Student + own memory | 45.6 ± 1.3 | n/a | 59.49 / 4.36 | n/a | n/a |
-| Cascade | -- | -- | -- | -- | -- |
-| **MaC&TTD (ours)** | -- | 13.9 | -- | -- | -- |
+| Cascade | 48.0 ± 2.2 | 13.9 | 50.71 / 2.35 | 6.65 / 0.49 | 13% |
+| **MaC&TTD (ours)** | 49.8 ± 1.3 | 13.9 | 56.05 / 2.83 | 7.01 / 0.62 | 14% |
 | Teacher | 63.6 ± 0.5 | 100 | n/a | 50.21 / 2.76 | 100% |
 
 ## Table II. The last 10% of the stream
@@ -57,7 +58,7 @@ Accuracy as in Table I, and the teacher's share of the tasks and of the Teacher 
 |---|:-:|:-:|:-:|
 | Student | 63.1 ± 1.7 | n/a | n/a |
 | Student + own memory | 69.5 ± 1.8 | n/a | n/a |
-| Cascade | -- | -- | -- |
+| Cascade | 62.5 ± 0.6 | 7.2 | 7% |
 | **MaC&TTD (ours)** | 73.9 ± 2.0 | 4.7 | 16% |
 | Teacher | 71.8 ± 2.7 | 100 | 100% |
 
@@ -67,8 +68,8 @@ Accuracy as in Table I, and the teacher's share of the tasks and of the Teacher 
 |---|:-:|:-:|:-:|
 | Student | 45.4 ± 5.1 | n/a | n/a |
 | Student + own memory | 47.1 ± 2.9 | n/a | n/a |
-| Cascade | -- | -- | -- |
-| **MaC&TTD (ours)** | -- | 0.8 | -- |
+| Cascade | 52.1 ± 1.9 | 15.0 | 15% |
+| **MaC&TTD (ours)** | 51.7 ± 0.7 | 0.8 | 1% |
 | Teacher | 67.5 ± 4.3 | 100 | 100% |
 
 ## Table III. Is the student learning?
@@ -80,7 +81,7 @@ same tasks in every row, the Teacher included. Gain: over the Student on those t
 |---|:-:|:-:|:-:|:-:|
 | Student | 65.4 ± 0.5 | n/a | 45.3 ± 2.2 | n/a |
 | Student + own memory | 69.5 ± 0.4 | +4.1 ± 0.5 | 45.4 ± 1.1 | +0.1 ± 3.2 |
-| **Student in MaC&TTD** | 72.6 ± 2.5 | +7.2 ± 2.8 | -- | -- |
+| **Student in MaC&TTD** | 72.6 ± 2.5 | +7.2 ± 2.8 | 47.6 ± 1.5 | +2.3 ± 2.5 |
 | Teacher | 73.2 ± 0.3 | +7.8 ± 0.5 | 63.7 ± 0.9 | +18.4 ± 2.7 |
 
 ## Table IV. Ablation of the distillation: what the student reads
@@ -91,8 +92,8 @@ no notes are assembled from two runs: the Teacher row's answers on the new tasks
 
 | System | Notes the student reads | DDXPlus | BFCL |
 |---|:-:|:-:|:-:|
-| **MaC&TTD (ours)** | from the teacher's answers | 72.5 ± 2.5 | -- |
-| Own notes | written by the student alone | -- | -- |
+| **MaC&TTD (ours)** | from the teacher's answers | 72.5 ± 2.5 | 49.8 ± 1.3 |
+| Own notes | written by the student alone | 63.9 ± 3.8 | 46.6 ± 3.0 |
 | No notes | none: cascading only | 65.9 ± 0.5 | 47.8 ± 1.8 |
 
 ## Table V. Ablation of the trigger
@@ -104,10 +105,10 @@ teacher answers. Wait: seconds to the answer of a task sent to the teacher. Cond
 
 | Trigger | Reads | To set | Teacher starts | DDXPlus calls | DDXPlus accuracy | DDXPlus wait (s) | BFCL calls | BFCL accuracy |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **Novelty in memory (ours)** | the task, the memory | nothing | at once | 6.6 | 72.5 ± 2.5 | 57 | 13.9 | -- |
+| **Novelty in memory (ours)** | the task, the memory | nothing | at once | 6.6 | 72.5 ± 2.5 | 57 | 13.9 | 49.8 ± 1.3 |
 | Stated confidence | the student's answer | a threshold | after the student | -- | -- | -- | -- | -- |
 | Answer probability | its token probabilities | a threshold | after the student | -- | -- | -- | -- | -- |
-| At random | nothing | the share | at once | 6.6 | -- | -- | 13.9 | -- |
+| At random | nothing | the share | at once | 6.6 | 67.0 ± 1.0 | 40 | 13.9 | 50.5 ± 1.0 |
 
 ## Table VI. What the retrieved notes do to the student
 

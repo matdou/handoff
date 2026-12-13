@@ -1,6 +1,6 @@
 # Paper results, every run
 
-Every run behind the paper, finished or queued, and every system the paper puts together from runs, measured every way
+Every run behind the paper, and every system the paper puts together from runs, measured every way
 the rows allow: a superset of [PAPER_RESULTS.md](PAPER_RESULTS.md), which has the paper's own tables. Same models,
 benchmarks and streams (DDXPlus 1,764 tasks, BFCL 800; seeds 0, 1, 2), same rows as the paper (as of 2026-12-11).
 
@@ -14,7 +14,7 @@ benchmarks and streams (DDXPlus 1,764 tasks, BFCL 800; seeds 0, 1, 2), same rows
   waiting for the server is in it; the verdicts and notes come after the answer and are not in it).
 - **ρ**: how many student tokens a teacher token costs. A row is cheaper than the Teacher above the ρ given, and cheaper
   than Student + own memory below it (input + output tokens, the paper's Section on cost).
-- **--**: the runs are not finished yet. **n/a**: does not apply.
+- **n/a**: does not apply.
 - Our trigger's decisions come from MaC&TTD's runs, or from the runs with the same trigger while those are not whole
   (it reads task texts only, so every run with it sends the same tasks): the assembled rows use them.
 
@@ -33,8 +33,6 @@ One row per configuration: a run of a condition, or a system put together from r
 | Student + own memory on demand | `on_demand_student` | student | complete | complete | 0307d2b |
 | Own notes, our trigger | `on_demand_student` + `no_memory_teacher`: the Teacher's answers on the tasks MaC&TTD sends; elsewhere the answers of the student on demand with its own notes | n/a | complete | complete | n/a |
 | No notes, our trigger | `no_memory_student` + `no_memory_teacher`: the Teacher's answers on the tasks MaC&TTD sends; elsewhere the Student's (no memory) | n/a | complete | complete | n/a |
-| Trigger: stated confidence | `q3a_unsure_stated` | student, teacher | running | running | -- |
-| Trigger: answer probability | `q3a_unsure_probability` | student, teacher | running | running | -- |
 | Trigger: at random | `q3a_at_random_teacher_no_memory` | student, teacher | complete | complete | c7c412a |
 | Random cascade, no memory (expected) | `no_memory_student` + `no_memory_teacher`: expected accuracy when as many tasks as MaC&TTD sends are drawn at random: the Student's plus that share of the Teacher's lead | n/a | complete | complete | n/a |
 
@@ -55,8 +53,6 @@ Accuracy of the served answers, by stream (seed) and part of the stream.
 | Student + own memory on demand | 62.9 ± 4.1 | 61.5 | 67.5 | 59.8 | 62.8 | 63.0 | 62.3 | 0.0 | -2.1 ± 4.3 | -9.6 ± 2.5 |
 | Own notes, our trigger | 63.9 ± 3.8 | 62.4 | 68.3 | 61.1 | 64.2 | 63.6 | 62.3 | 6.6 | -1.1 ± 4.1 | -8.6 ± 2.4 |
 | No notes, our trigger | 65.9 ± 0.5 | 66.4 | 65.4 | 65.9 | 65.3 | 66.5 | 63.6 | 6.6 | +0.9 ± 0.1 | -6.6 ± 2.7 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 67.0 ± 1.0 | 66.0 | 68.0 | 66.8 | 64.7 | 69.2 | 69.9 | 6.6 | +2.0 ± 1.4 | -5.5 ± 2.4 |
 | Random cascade, no memory (expected) | 65.5 | 66.0 | 65.2 | 65.3 | n/a | n/a | n/a | 6.6 | n/a | n/a |
 
@@ -73,8 +69,6 @@ Accuracy of the served answers, by stream (seed) and part of the stream.
 | Student + own memory on demand | 43.9 ± 2.7 | 44.6 | 46.1 | 40.9 | 43.1 | 44.7 | 47.1 | 0.0 | -1.7 ± 3.1 | -5.9 ± 4.0 |
 | Own notes, our trigger | 46.6 ± 3.0 | 47.4 | 49.1 | 43.2 | 47.7 | 45.5 | 47.5 | 13.9 | +1.0 ± 3.4 | -3.2 ± 4.3 |
 | No notes, our trigger | 47.8 ± 1.8 | 49.9 | 46.6 | 46.8 | 49.4 | 46.1 | 45.8 | 13.9 | +2.2 ± 0.7 | -2.0 ± 2.6 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 50.5 ± 1.0 | 49.9 | 50.0 | 51.7 | 49.4 | 51.7 | 52.9 | 13.9 | +5.0 ± 1.9 | +0.8 ± 0.3 |
 | Random cascade, no memory (expected) | 48.0 | 49.2 | 47.0 | 48.0 | n/a | n/a | n/a | 13.9 | n/a | n/a |
 
@@ -95,8 +89,6 @@ Tokens: millions a stream, mean of the three. Requests: calls to a model per tas
 | Student + own memory on demand | 1.57 / 1.80 | 1.75 | n/a | n/a | n/a | 1.1 | n/a | 1.3 | always | 18 | n/a |
 | Own notes, our trigger | 1.57 / 1.80 | 1.75 | 0.05 / 0.12 | 0.12 | 7 | 1.1 | 0.1 | 1.4 | 31.1 | 21 | 63 |
 | No notes, our trigger | 0.83 / 1.49 | 1.48 | 0.05 / 0.12 | 0.12 | 7 | 0.9 | 0.1 | 0.9 | 37.2 | 20 | 63 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 1.49 / 1.78 | 1.74 | 0.21 / 0.35 | 0.31 | 21 | 1.1 | 0.2 | 1.6 | 10.0 | 19 | 40 |
 
 **BFCL V4 multi-turn**
@@ -112,8 +104,6 @@ Tokens: millions a stream, mean of the three. Requests: calls to a model per tas
 | Student + own memory on demand | 56.98 / 2.95 | 2.66 | n/a | n/a | n/a | 11.0 | n/a | 1.1 | always | 85 | n/a |
 | Own notes, our trigger | 56.98 / 2.95 | 2.66 | 6.57 / 0.40 | 0.35 | 13 | 11.0 | 1.3 | 1.3 | 0.6 | 214 | 1018 |
 | No notes, our trigger | 44.10 / 2.01 | 1.78 | 6.57 / 0.40 | 0.35 | 13 | 8.8 | 1.3 | 1.0 | 2.5 | 202 | 1018 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 56.69 / 2.84 | 2.55 | 7.24 / 0.61 | 0.53 | 15 | 10.8 | 1.7 | 1.3 | 0.6 | 94 | 184 |
 
 ## 4. The last 10% of the stream
@@ -133,8 +123,6 @@ When the memory has been built. Tokens per task in thousands.
 | Student + own memory on demand | 62.3 ± 4.3 | -0.8 ± 3.5 | -11.6 ± 4.6 | 0.0 | 0.9 / 1.0 | n/a | n/a | 18 |
 | Own notes, our trigger | 62.3 ± 4.3 | -0.8 ± 3.5 | -11.6 ± 4.6 | 4.7 | 0.9 / 1.0 | 0.0 / 0.1 | 5 | 21 |
 | No notes, our trigger | 63.6 ± 2.0 | +0.6 ± 1.0 | -10.2 ± 4.0 | 4.7 | 0.5 / 0.9 | 0.0 / 0.1 | 5 | 20 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 69.9 ± 1.1 | +6.8 ± 2.5 | -4.0 ± 1.0 | 6.8 | 0.9 / 1.0 | 0.1 / 0.2 | 24 | 19 |
 
 **BFCL V4 multi-turn** (10.0% of the tasks)
@@ -150,8 +138,6 @@ When the memory has been built. Tokens per task in thousands.
 | Student + own memory on demand | 47.1 ± 5.2 | +1.7 ± 4.0 | -4.6 ± 4.7 | 0.0 | 69.7 / 3.5 | n/a | n/a | 88 |
 | Own notes, our trigger | 47.5 ± 4.5 | +2.1 ± 3.6 | -4.2 ± 4.0 | 0.8 | 69.7 / 3.5 | 0.4 / 0.0 | 1 | 95 |
 | No notes, our trigger | 45.8 ± 4.7 | +0.4 ± 0.7 | -5.8 ± 4.0 | 0.8 | 60.6 / 2.9 | 0.4 / 0.0 | 1 | 74 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 52.9 ± 3.1 | +7.5 ± 7.8 | +1.2 ± 3.8 | 14.6 | 70.0 / 3.5 | 9.1 / 0.9 | 15 | 95 |
 
 ## 5. The tasks our trigger leaves to the student
@@ -171,8 +157,6 @@ The same tasks in every row: those MaC&TTD's trigger does not send to the teache
 | Student + own memory on demand | 63.3 ± 4.1 | -2.1 ± 4.5 | -9.3 ± 2.7 | 0.0 | 0.8 / 0.9 | n/a | n/a | 18 |
 | Own notes, our trigger | 63.3 ± 4.1 | -2.1 ± 4.5 | -9.3 ± 2.7 | 0.0 | 0.8 / 0.9 | n/a | n/a | 18 |
 | No notes, our trigger | 65.4 ± 0.5 | +0.0 ± 0.0 | -7.2 ± 2.8 | 0.0 | 0.5 / 0.9 | n/a | n/a | 17 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 67.1 ± 1.1 | +1.7 ± 1.6 | -5.5 ± 2.7 | 6.7 | 0.9 / 1.0 | 0.1 / 0.2 | 22 | 19 |
 
 **BFCL V4 multi-turn** (86.1% of the tasks)
@@ -188,8 +172,6 @@ The same tasks in every row: those MaC&TTD's trigger does not send to the teache
 | Student + own memory on demand | 43.9 ± 3.0 | -1.4 ± 3.7 | -3.7 ± 4.5 | 0.0 | 71.3 / 3.4 | n/a | n/a | 85 |
 | Own notes, our trigger | 43.9 ± 3.0 | -1.4 ± 3.7 | -3.7 ± 4.5 | 0.0 | 71.3 / 3.4 | n/a | n/a | 85 |
 | No notes, our trigger | 45.3 ± 2.2 | +0.0 ± 0.0 | -2.3 ± 2.5 | 0.0 | 64.0 / 2.9 | n/a | n/a | 70 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 51.1 ± 1.2 | +5.8 ± 2.8 | +3.5 ± 0.7 | 14.0 | 71.7 / 3.5 | 9.1 / 0.8 | 15 | 93 |
 
 ## 6. The tasks our trigger sends to the teacher
@@ -209,8 +191,6 @@ The same tasks in every row: those MaC&TTD's trigger sends to the teacher. Token
 | Student + own memory on demand | 57.7 ± 7.5 | -1.0 ± 2.4 | -13.0 ± 4.4 | 0.0 | 2.1 / 2.6 | n/a | n/a | 17 |
 | Own notes, our trigger | 72.9 ± 2.4 | +14.2 ± 3.6 | +2.2 ± 3.3 | 100.0 | 2.1 / 2.6 | 0.4 / 1.1 | 100 | 63 |
 | No notes, our trigger | 72.9 ± 2.4 | +14.2 ± 3.6 | +2.2 ± 3.3 | 100.0 | n/a | 0.4 / 1.1 | 100 | 63 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 65.0 ± 5.6 | +6.3 ± 0.7 | -5.7 ± 2.9 | 5.5 | 0.7 / 0.9 | 0.1 / 0.2 | 18 | 18 |
 
 **BFCL V4 multi-turn** (13.9% of the tasks)
@@ -226,8 +206,6 @@ The same tasks in every row: those MaC&TTD's trigger sends to the teacher. Token
 | Student + own memory on demand | 43.6 ± 0.8 | -3.6 ± 3.9 | -20.1 ± 1.8 | 0.0 | 71.0 / 5.6 | n/a | n/a | 87 |
 | Own notes, our trigger | 63.2 ± 4.0 | +16.0 ± 5.4 | -0.5 ± 3.3 | 100.0 | 71.0 / 5.6 | 59.1 / 3.6 | 100 | 1018 |
 | No notes, our trigger | 63.2 ± 4.0 | +16.0 ± 5.4 | -0.5 ± 3.3 | 100.0 | n/a | 59.1 / 3.6 | 100 | 1018 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 47.1 ± 0.8 | -0.0 ± 4.2 | -16.6 ± 2.8 | 13.1 | 65.8 / 3.7 | 8.6 / 0.7 | 15 | 99 |
 
 ## 7. Accuracy by tenth of the stream
@@ -247,8 +225,6 @@ Accuracy (%) on each tenth of the stream, mean of the three streams.
 | Student + own memory on demand | 61.6 | 64.2 | 61.4 | 61.0 | 65.7 | 64.4 | 63.3 | 63.1 | 62.1 | 62.3 |
 | Own notes, our trigger | 66.1 | 65.5 | 61.8 | 61.6 | 65.9 | 65.2 | 64.2 | 64.2 | 62.1 | 62.3 |
 | No notes, our trigger | 66.3 | 66.7 | 65.2 | 63.4 | 65.0 | 69.5 | 66.3 | 66.5 | 66.7 | 63.6 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 62.5 | 61.7 | 65.9 | 66.9 | 66.5 | 67.2 | 65.5 | 72.9 | 70.6 | 69.9 |
 
 **BFCL V4 multi-turn**
@@ -264,8 +240,6 @@ Accuracy (%) on each tenth of the stream, mean of the three streams.
 | Student + own memory on demand | 42.9 | 42.9 | 40.0 | 44.6 | 45.0 | 44.2 | 40.4 | 48.3 | 43.3 | 47.1 |
 | Own notes, our trigger | 53.3 | 48.3 | 46.2 | 45.0 | 45.4 | 46.2 | 41.2 | 48.3 | 44.2 | 47.5 |
 | No notes, our trigger | 53.3 | 53.8 | 48.8 | 46.7 | 44.6 | 46.7 | 47.1 | 47.5 | 43.3 | 45.8 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 45.0 | 50.0 | 48.3 | 50.0 | 53.8 | 53.3 | 49.6 | 49.6 | 52.9 | 52.9 |
 
 ## 8. Teacher calls by tenth of the stream
@@ -281,8 +255,6 @@ Accuracy (%) on each tenth of the stream, mean of the three streams.
 | Teacher | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
 | Own notes, our trigger | 25.2 | 8.1 | 5.3 | 4.9 | 4.2 | 4.0 | 3.0 | 3.6 | 3.2 | 4.7 |
 | No notes, our trigger | 25.2 | 8.1 | 5.3 | 4.9 | 4.2 | 4.0 | 3.0 | 3.6 | 3.2 | 4.7 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 7.0 | 7.0 | 5.1 | 7.2 | 4.2 | 6.6 | 7.0 | 9.4 | 6.1 | 6.8 |
 
 **BFCL V4 multi-turn**
@@ -294,8 +266,6 @@ Accuracy (%) on each tenth of the stream, mean of the three streams.
 | Teacher | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 |
 | Own notes, our trigger | 52.1 | 30.4 | 20.0 | 11.7 | 7.9 | 7.5 | 2.9 | 1.7 | 3.8 | 0.8 |
 | No notes, our trigger | 52.1 | 30.4 | 20.0 | 11.7 | 7.9 | 7.5 | 2.9 | 1.7 | 3.8 | 0.8 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 15.4 | 11.2 | 12.5 | 15.4 | 11.7 | 12.1 | 15.8 | 14.6 | 15.4 | 14.6 |
 
 ## 9. The memory
@@ -310,8 +280,6 @@ Rows with a memory. Learned from: the task was judged and notes were asked for. 
 | **MaC&TTD (ours)** | 99.9 | 6.6 | 6.6 | 259 | 2.21 | 234 | 92.7 | 75.6 |
 | Student + own memory on demand | 99.9 | 6.6 | 6.6 | 313 | 2.67 | 117 | 95.7 | 61.3 |
 | Own notes, our trigger | 99.9 | 6.6 | 6.6 | 313 | 2.67 | 117 | 95.7 | 61.3 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 98.9 | 6.6 | 6.6 | 286 | 2.44 | 234 | 93.6 | 74.2 |
 
 **BFCL V4 multi-turn**
@@ -322,8 +290,6 @@ Rows with a memory. Learned from: the task was judged and notes were asked for. 
 | **MaC&TTD (ours)** | 99.9 | 13.9 | 13.9 | 290 | 2.61 | 222 | 72.2 | 72.7 |
 | Student + own memory on demand | 99.9 | 13.9 | 13.9 | 306 | 2.75 | 111 | 72.6 | 54.8 |
 | Own notes, our trigger | 99.9 | 13.9 | 13.9 | 306 | 2.75 | 111 | 72.6 | 54.8 |
-| Trigger: stated confidence | -- | -- | -- | -- | -- | -- | -- | -- |
-| Trigger: answer probability | -- | -- | -- | -- | -- | -- | -- | -- |
 | Trigger: at random | 99.7 | 13.9 | 13.9 | 298 | 2.68 | 222 | 76.1 | 72.5 |
 
 ## 10. Which tasks a trigger picks
@@ -337,8 +303,6 @@ Picked: sent to the teacher (for the student on demand, the tasks it learns from
 | **MaC&TTD (ours)** | the task, the memory (reranker) | 6.6 | 57.1 | 5.2 | 25.2 | 4.7 |
 | Student + own memory on demand | the task, the memory (reranker) | 6.6 | 57.1 | 5.2 | 25.2 | 4.7 |
 | Cascade | the student's answer tokens | 6.6 | 8.8 | 6.6 | 8.3 | 7.2 |
-| Trigger: stated confidence | the student's answer, then its stated confidence | -- | -- | -- | -- | -- |
-| Trigger: answer probability | the student's answer tokens | -- | -- | -- | -- | -- |
 | Trigger: at random | nothing (a draw with the seed) | 6.6 | 5.4 | 6.7 | 7.0 | 6.8 |
 
 **BFCL V4 multi-turn**
@@ -348,6 +312,4 @@ Picked: sent to the teacher (for the student on demand, the tasks it learns from
 | **MaC&TTD (ours)** | the task, the memory (reranker) | 13.9 | 47.7 | 2.6 | 52.1 | 0.8 |
 | Student + own memory on demand | the task, the memory (reranker) | 13.9 | 47.7 | 2.6 | 52.1 | 0.8 |
 | Cascade | the student's answer tokens | 13.9 | 16.5 | 13.0 | 16.7 | 15.0 |
-| Trigger: stated confidence | the student's answer, then its stated confidence | -- | -- | -- | -- | -- |
-| Trigger: answer probability | the student's answer tokens | -- | -- | -- | -- | -- |
 | Trigger: at random | nothing (a draw with the seed) | 13.9 | 13.2 | 14.1 | 15.4 | 14.6 |

@@ -9,9 +9,8 @@ beyond what the paper shows, in [PAPER_RESULTS_FULL.md](PAPER_RESULTS_FULL.md).
 - **Accuracy**: % of tasks whose served answer is correct, mean of the three streams. **±**: the standard
   deviation over the three streams; for a difference between two rows, of the three streams' differences.
 - **Teacher calls**: % of the tasks the teacher answers.
-- **--**: the runs are not finished yet. **n/a**: does not apply.
-- Numbers as of 2026-12-11. Still running: the two confidence triggers of Table V (`q3a_unsure_stated`,
-  `q3a_unsure_probability`).
+- **n/a**: does not apply.
+- Numbers as of 2026-12-11.
 
 ## The rows
 
@@ -99,16 +98,13 @@ no notes are assembled from two runs: the Teacher row's answers on the new tasks
 ## Table V. Ablation of the trigger
 
 Each row decides differently which tasks go to the teacher, and distils them as MaC&TTD does. Calls: % of tasks the
-teacher answers. Wait: seconds to the answer of a task sent to the teacher. Conditions: stated confidence
-`q3a_unsure_stated`, answer probability `q3a_unsure_probability` (both set their threshold on the
-`no_memory_student_confidence` pass), at random `q3a_at_random_teacher_no_memory`.
+teacher answers. Wait: seconds to the answer of a task sent to the teacher. At random: the condition
+`q3a_at_random_teacher_no_memory`, which draws as many tasks as MaC&TTD sends.
 
-| Trigger | Reads | To set | Teacher starts | DDXPlus calls | DDXPlus accuracy | DDXPlus wait (s) | BFCL calls | BFCL accuracy |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **Novelty in memory (ours)** | the task, the memory | nothing | at once | 6.6 | 72.5 ± 2.5 | 57 | 13.9 | 49.8 ± 1.3 |
-| Stated confidence | the student's answer | a threshold | after the student | -- | -- | -- | -- | -- |
-| Answer probability | its token probabilities | a threshold | after the student | -- | -- | -- | -- | -- |
-| At random | nothing | the share | at once | 6.6 | 67.0 ± 1.0 | 40 | 13.9 | 50.5 ± 1.0 |
+| Trigger | Reads | To set | DDXPlus calls | DDXPlus accuracy | DDXPlus wait (s) | BFCL calls | BFCL accuracy |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| **Novelty in memory (ours)** | the task, the memory | nothing | 6.6 | 72.5 ± 2.5 | 57 | 13.9 | 49.8 ± 1.3 |
+| At random | nothing | the share | 6.6 | 67.0 ± 1.0 | 40 | 13.9 | 50.5 ± 1.0 |
 
 ## Table VI. What the retrieved notes do to the student
 

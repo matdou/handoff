@@ -40,7 +40,7 @@ Once per person. Everything runs on the cluster; the laptop only submits jobs.
 
 ## Reproduce the paper
 
-54 runs: 9 conditions × 2 benchmarks (`ddxplus`, `bfcl`) × 3 seeds (0, 1, 2). Each run is one job.
+42 runs: 7 conditions × 2 benchmarks (`ddxplus`, `bfcl`) × 3 seeds (0, 1, 2). Each run is one job.
 
 | Condition (`configs/conditions/`) | Models (one GPU each) | In the paper |
 |---|---|---|
@@ -48,10 +48,11 @@ Once per person. Everything runs on the cluster; the laptop only submits jobs.
 | `full_stream_student` | student | Student + own memory (ReasoningBank, the student in every role) |
 | `no_memory_teacher` | teacher | Teacher |
 | `q3a_on_demand_teacher_no_memory` | student, teacher | MaC&TTD (ours) |
-| `no_memory_student_confidence` | student | Cascade (with `no_memory_teacher`); sets the thresholds of the two below |
+| `no_memory_student_confidence` | student | Cascade (with `no_memory_teacher`) |
 | `on_demand_student` | student | Table IV: own notes |
-| `q3a_unsure_stated`, `q3a_unsure_probability` | student, teacher | Table V: stated confidence, answer probability |
 | `q3a_at_random_teacher_no_memory` | student, teacher | Table V: at random |
+
+`configs/conditions/` also has two triggers on the student's confidence, `q3a_unsure_stated` and `q3a_unsure_probability`, which read their threshold from the `no_memory_student_confidence` run of the same benchmark and seed. They are not in the paper.
 
 **1. Embeddings** (one job, under an hour): every task of each benchmark embedded once, so every run reads the same vectors.
 ```bash
@@ -85,23 +86,15 @@ for B in ddxplus bfcl; do for S in 0 1 2; do
 done; done
 ```
 
-**4. The unsure runs**, once the `no_memory_student_confidence` run of the same benchmark and seed is complete (they read their threshold from it, and stop at once without it):
-```bash
-for B in ddxplus bfcl; do for S in 0 1 2; do
-  run q3a_unsure_stated $B $S student_gemma_think,teacher_proxy
-  run q3a_unsure_probability $B $S student_gemma_think,teacher_proxy
-done; done
-```
-
-**5. Until every run is complete.** A run is complete when its `items.jsonl` has a row for every task (DDXPlus 1,764, BFCL 800) and none has an `"error"` key. When a job ends first (the 12-hour limit, a stopped job) or a request failed, submit the same `run ...` line again: the run resumes where it stopped, retries the failed tasks, and reads the same memory as a run made in one go. To count rows and errors per run:
+**4. Until every run is complete.** A run is complete when its `items.jsonl` has a row for every task (DDXPlus 1,764, BFCL 800) and none has an `"error"` key. When a job ends first (the 12-hour limit, a stopped job) or a request failed, submit the same `run ...` line again: the run resumes where it stopped, retries the failed tasks, and reads the same memory as a run made in one go. To count rows and errors per run:
 ```bash
 for D in $HANDOFF_RESULTS/*_seed[012]; do echo "$(wc -l < $D/items.jsonl) $(grep -c '"error": ' $D/items.jsonl) ${D##*/}"; done
 ```
 Tip: free jobs wait long for 12 hours of GPU. With `--time-min=1:30:00 --dependency=singleton` added to `sbatch`, Slurm starts a job in any free gap of 1.5 hours or more, and the same `run` line submitted several times queues slices that run one after another under the same job name.
 
-**6. From the rows to the tables.** A run's directory is `$HANDOFF_RESULTS/<condition>_<models>_<benchmark>_seed<seed>`, and each row of its `items.jsonl` is one task:
+**5. From the rows to the tables.** A run's directory is `$HANDOFF_RESULTS/<condition>_<models>_<benchmark>_seed<seed>`, and each row of its `items.jsonl` is one task:
 - **Accuracy**: the mean of `correct` over a stream, then over the three streams. **±**: the standard deviation of the three streams' accuracies (sample standard deviation, n − 1); for a difference between two rows, of the three streams' differences.
-- **Teacher calls**: the share of rows with `new` true (`drawn` at random, `unsure` for the unsure runs).
+- **Teacher calls**: the share of rows with `new` true (`drawn` at random).
 - **Tokens**: the sum of every `tokens` field of the rows (the answer, and `judge`, `extractor`, `shadow`, `confidence` when present), by the model that made them.
 - **Cascade**: on each stream, the `no_memory_student_confidence` rows with the lowest `confidence.probability`, as many as MaC&TTD sends to the teacher on that stream, take the `no_memory_teacher` row's `correct`; the others keep their own.
 - **Own notes** and **No notes** (Table IV): MaC&TTD's `new` tasks take the `no_memory_teacher` row's `correct`, the others the `on_demand_student` row's (own notes) or the `no_memory_student` row's (no notes).
@@ -133,4 +126,4 @@ The script that writes the paper's numbers (`paper_v3/generated/numbers.tex`) is
 - [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
 - [docs/GEMINI.md](docs/GEMINI.md): a teacher on Gemini through Agent Platform (`backend: vertex`, e.g. `teacher_flash_38_vertex`), not used by the paper's runs.
 - [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), [docs/PAPER_APPENDIX.md](docs/PAPER_APPENDIX.md): the paper's tables and its worked example.
-- [docs/PAPER_RESULTS_FULL.md](docs/PAPER_RESULTS_FULL.md): every run of the paper, finished or queued, with every measure the rows hold (accuracy by seed and part of the stream, tokens, requests, time, the memory, which tasks a trigger picks). The conditions of earlier versions of the paper are in the history, up to commit `9550536`, with the write-ups of those experiments.
+- [docs/PAPER_RESULTS_FULL.md](docs/PAPER_RESULTS_FULL.md): every run of the paper, with every measure the rows hold (accuracy by seed and part of the stream, tokens, requests, time, the memory, which tasks a trigger picks). The conditions of earlier versions of the paper are in the history, up to commit `9550536`, with the write-ups of those experiments.

@@ -98,13 +98,13 @@ no notes are assembled from two runs: the Teacher row's answers on the new tasks
 ## Table V. Ablation of the trigger
 
 Each row decides differently which tasks go to the teacher, and distils them as MaC&TTD does. Calls: % of tasks the
-teacher answers. Wait: seconds to the answer of a task sent to the teacher. At random: the condition
-`q3a_at_random_teacher_no_memory`, which draws as many tasks as MaC&TTD sends.
+teacher answers. At random: the condition `q3a_at_random_teacher_no_memory`, which draws as many tasks as MaC&TTD
+sends.
 
-| Trigger | Reads | To set | DDXPlus calls | DDXPlus accuracy | DDXPlus wait (s) | BFCL calls | BFCL accuracy |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **Novelty in memory (ours)** | the task, the memory | nothing | 6.6 | 72.5 ± 2.5 | 57 | 13.9 | 49.8 ± 1.3 |
-| At random | nothing | the share | 6.6 | 67.0 ± 1.0 | 40 | 13.9 | 50.5 ± 1.0 |
+| Trigger | Reads | To set | DDXPlus calls | DDXPlus accuracy | BFCL calls | BFCL accuracy |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| **Novelty in memory (ours)** | the task, the memory | nothing | 6.6 | 72.5 ± 2.5 | 13.9 | 49.8 ± 1.3 |
+| At random | nothing | the share | 6.6 | 67.0 ± 1.0 | 13.9 | 50.5 ± 1.0 |
 
 ## Table VI. What the retrieved notes do to the student
 

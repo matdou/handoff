@@ -10,8 +10,6 @@ benchmarks and streams (DDXPlus 1,764 tasks, BFCL 800; seeds 0, 1, 2), same rows
 - **Teacher calls**: % of the tasks whose served answer is the teacher's.
 - **Tokens**: over every call of a model (answers, verdicts, notes, the student's attempt beside the teacher, the call
   that states a confidence); output includes thinking, and **thinking** is the part of the output spent thinking.
-- **Time**: seconds from a task's start to its served answer, as the runs recorded them (up to 16 tasks in flight, so
-  waiting for the server is in it; the verdicts and notes come after the answer and are not in it).
 - **ρ**: how many student tokens a teacher token costs. A row is cheaper than the Teacher above the ρ given, and cheaper
   than Student + own memory below it (input + output tokens, the paper's Section on cost).
 - **n/a**: does not apply.
@@ -72,39 +70,39 @@ Accuracy of the served answers, by stream (seed) and part of the stream.
 | Trigger: at random | 50.5 ± 1.0 | 49.9 | 50.0 | 51.7 | 49.4 | 51.7 | 52.9 | 13.9 | +5.0 ± 1.9 | +0.8 ± 0.3 |
 | Random cascade, no memory (expected) | 48.0 | 49.2 | 47.0 | 48.0 | n/a | n/a | n/a | 13.9 | n/a | n/a |
 
-## 3. Tokens, requests, price and time, whole stream
+## 3. Tokens, requests and price, whole stream
 
-Tokens: millions a stream, mean of the three. Requests: calls to a model per task (a BFCL task is a conversation of several). Time on the teacher's tasks: the tasks whose served answer is the teacher's.
+Tokens: millions a stream, mean of the three. Requests: calls to a model per task (a BFCL task is a conversation of several).
 
 **DDXPlus**
 
-| Configuration | Student tokens in / out (M) | Student thinking (M) | Teacher tokens in / out (M) | Teacher thinking (M) | Teacher tokens (% of Teacher row) | Student requests / task | Teacher requests / task | Cheaper than the Teacher when ρ > | Cheaper than Student + own memory when ρ < | Time / task (s) | Time on the teacher's tasks (s) |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Student | 0.88 / 1.59 | 1.58 | n/a | n/a | n/a | 1.0 | n/a | 0.9 | always | 17 | n/a |
-| Student + own memory | 4.07 / 4.80 | 4.06 | n/a | n/a | n/a | 3.0 | n/a | 3.4 | n/a | 17 | n/a |
-| Cascade | 0.88 / 1.58 | 1.57 | 0.06 / 0.13 | 0.13 | 7 | 1.0 | 0.1 | 1.0 | 34.9 | 22 | 77 |
-| **MaC&TTD (ours)** | 1.47 / 1.69 | 1.65 | 0.19 / 0.35 | 0.32 | 21 | 1.1 | 0.2 | 1.5 | 10.5 | 22 | 57 |
-| Teacher | n/a | n/a | 0.88 / 1.74 | 1.73 | 100 | n/a | 1.0 | n/a | 3.4 | 57 | 57 |
-| Student, confidence recorded | 1.85 / 2.99 | 2.96 | n/a | n/a | n/a | 2.0 | n/a | 1.8 | always | 17 | n/a |
-| Student + own memory on demand | 1.57 / 1.80 | 1.75 | n/a | n/a | n/a | 1.1 | n/a | 1.3 | always | 18 | n/a |
-| Own notes, our trigger | 1.57 / 1.80 | 1.75 | 0.05 / 0.12 | 0.12 | 7 | 1.1 | 0.1 | 1.4 | 31.1 | 21 | 63 |
-| No notes, our trigger | 0.83 / 1.49 | 1.48 | 0.05 / 0.12 | 0.12 | 7 | 0.9 | 0.1 | 0.9 | 37.2 | 20 | 63 |
-| Trigger: at random | 1.49 / 1.78 | 1.74 | 0.21 / 0.35 | 0.31 | 21 | 1.1 | 0.2 | 1.6 | 10.0 | 19 | 40 |
+| Configuration | Student tokens in / out (M) | Student thinking (M) | Teacher tokens in / out (M) | Teacher thinking (M) | Teacher tokens (% of Teacher row) | Student requests / task | Teacher requests / task | Cheaper than the Teacher when ρ > | Cheaper than Student + own memory when ρ < |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Student | 0.88 / 1.59 | 1.58 | n/a | n/a | n/a | 1.0 | n/a | 0.9 | always |
+| Student + own memory | 4.07 / 4.80 | 4.06 | n/a | n/a | n/a | 3.0 | n/a | 3.4 | n/a |
+| Cascade | 0.88 / 1.58 | 1.57 | 0.06 / 0.13 | 0.13 | 7 | 1.0 | 0.1 | 1.0 | 34.9 |
+| **MaC&TTD (ours)** | 1.47 / 1.69 | 1.65 | 0.19 / 0.35 | 0.32 | 21 | 1.1 | 0.2 | 1.5 | 10.5 |
+| Teacher | n/a | n/a | 0.88 / 1.74 | 1.73 | 100 | n/a | 1.0 | n/a | 3.4 |
+| Student, confidence recorded | 1.85 / 2.99 | 2.96 | n/a | n/a | n/a | 2.0 | n/a | 1.8 | always |
+| Student + own memory on demand | 1.57 / 1.80 | 1.75 | n/a | n/a | n/a | 1.1 | n/a | 1.3 | always |
+| Own notes, our trigger | 1.57 / 1.80 | 1.75 | 0.05 / 0.12 | 0.12 | 7 | 1.1 | 0.1 | 1.4 | 31.1 |
+| No notes, our trigger | 0.83 / 1.49 | 1.48 | 0.05 / 0.12 | 0.12 | 7 | 0.9 | 0.1 | 0.9 | 37.2 |
+| Trigger: at random | 1.49 / 1.78 | 1.74 | 0.21 / 0.35 | 0.31 | 21 | 1.1 | 0.2 | 1.6 | 10.0 |
 
 **BFCL V4 multi-turn**
 
-| Configuration | Student tokens in / out (M) | Student thinking (M) | Teacher tokens in / out (M) | Teacher thinking (M) | Teacher tokens (% of Teacher row) | Student requests / task | Teacher requests / task | Cheaper than the Teacher when ρ > | Cheaper than Student + own memory when ρ < | Time / task (s) | Time on the teacher's tasks (s) |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Student | 50.56 / 2.35 | 2.09 | n/a | n/a | n/a | 10.1 | n/a | 1.0 | always | 71 | n/a |
-| Student + own memory | 59.49 / 4.36 | 3.78 | n/a | n/a | n/a | 12.6 | n/a | 1.2 | n/a | 85 | n/a |
-| Cascade | 50.71 / 2.35 | 2.08 | 6.65 / 0.49 | 0.44 | 13 | 10.1 | 1.4 | 1.2 | 1.5 | 237 | 1264 |
-| **MaC&TTD (ours)** | 56.05 / 2.83 | 2.54 | 7.01 / 0.62 | 0.54 | 14 | 10.7 | 1.6 | 1.3 | 0.7 | 135 | 483 |
-| Teacher | n/a | n/a | 50.21 / 2.76 | 2.41 | 100 | n/a | 10.0 | n/a | 1.2 | 974 | 974 |
-| Student, confidence recorded | 52.36 / 3.02 | 2.75 | n/a | n/a | n/a | 11.1 | n/a | 1.0 | always | 75 | n/a |
-| Student + own memory on demand | 56.98 / 2.95 | 2.66 | n/a | n/a | n/a | 11.0 | n/a | 1.1 | always | 85 | n/a |
-| Own notes, our trigger | 56.98 / 2.95 | 2.66 | 6.57 / 0.40 | 0.35 | 13 | 11.0 | 1.3 | 1.3 | 0.6 | 214 | 1018 |
-| No notes, our trigger | 44.10 / 2.01 | 1.78 | 6.57 / 0.40 | 0.35 | 13 | 8.8 | 1.3 | 1.0 | 2.5 | 202 | 1018 |
-| Trigger: at random | 56.69 / 2.84 | 2.55 | 7.24 / 0.61 | 0.53 | 15 | 10.8 | 1.7 | 1.3 | 0.6 | 94 | 184 |
+| Configuration | Student tokens in / out (M) | Student thinking (M) | Teacher tokens in / out (M) | Teacher thinking (M) | Teacher tokens (% of Teacher row) | Student requests / task | Teacher requests / task | Cheaper than the Teacher when ρ > | Cheaper than Student + own memory when ρ < |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Student | 50.56 / 2.35 | 2.09 | n/a | n/a | n/a | 10.1 | n/a | 1.0 | always |
+| Student + own memory | 59.49 / 4.36 | 3.78 | n/a | n/a | n/a | 12.6 | n/a | 1.2 | n/a |
+| Cascade | 50.71 / 2.35 | 2.08 | 6.65 / 0.49 | 0.44 | 13 | 10.1 | 1.4 | 1.2 | 1.5 |
+| **MaC&TTD (ours)** | 56.05 / 2.83 | 2.54 | 7.01 / 0.62 | 0.54 | 14 | 10.7 | 1.6 | 1.3 | 0.7 |
+| Teacher | n/a | n/a | 50.21 / 2.76 | 2.41 | 100 | n/a | 10.0 | n/a | 1.2 |
+| Student, confidence recorded | 52.36 / 3.02 | 2.75 | n/a | n/a | n/a | 11.1 | n/a | 1.0 | always |
+| Student + own memory on demand | 56.98 / 2.95 | 2.66 | n/a | n/a | n/a | 11.0 | n/a | 1.1 | always |
+| Own notes, our trigger | 56.98 / 2.95 | 2.66 | 6.57 / 0.40 | 0.35 | 13 | 11.0 | 1.3 | 1.3 | 0.6 |
+| No notes, our trigger | 44.10 / 2.01 | 1.78 | 6.57 / 0.40 | 0.35 | 13 | 8.8 | 1.3 | 1.0 | 2.5 |
+| Trigger: at random | 56.69 / 2.84 | 2.55 | 7.24 / 0.61 | 0.53 | 15 | 10.8 | 1.7 | 1.3 | 0.6 |
 
 ## 4. The last 10% of the stream
 
@@ -112,33 +110,33 @@ When the memory has been built. Tokens per task in thousands.
 
 **DDXPlus** (10.0% of the tasks)
 
-| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) | Time / task (s) |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Student | 63.1 ± 1.7 | n/a | -10.8 ± 3.5 | 0.0 | 0.5 / 0.9 | n/a | n/a | 17 |
-| Student + own memory | 69.5 ± 1.8 | +6.4 ± 0.7 | -4.4 ± 3.2 | 0.0 | 2.3 / 2.7 | n/a | n/a | 17 |
-| Cascade | 62.5 ± 0.6 | -0.6 ± 1.5 | -11.4 ± 2.6 | 7.2 | 0.5 / 0.9 | 0.0 / 0.1 | 7 | 21 |
-| **MaC&TTD (ours)** | 73.9 ± 2.0 | +10.8 ± 3.5 | n/a | 4.7 | 0.8 / 0.9 | 0.1 / 0.2 | 16 | 21 |
-| Teacher | 71.8 ± 2.7 | +8.7 ± 4.1 | -2.1 ± 3.3 | 100.0 | n/a | 0.5 / 1.0 | 100 | 57 |
-| Student, confidence recorded | 62.5 ± 1.7 | -0.6 ± 0.0 | -11.4 ± 3.5 | 0.0 | 1.0 / 1.7 | n/a | n/a | 17 |
-| Student + own memory on demand | 62.3 ± 4.3 | -0.8 ± 3.5 | -11.6 ± 4.6 | 0.0 | 0.9 / 1.0 | n/a | n/a | 18 |
-| Own notes, our trigger | 62.3 ± 4.3 | -0.8 ± 3.5 | -11.6 ± 4.6 | 4.7 | 0.9 / 1.0 | 0.0 / 0.1 | 5 | 21 |
-| No notes, our trigger | 63.6 ± 2.0 | +0.6 ± 1.0 | -10.2 ± 4.0 | 4.7 | 0.5 / 0.9 | 0.0 / 0.1 | 5 | 20 |
-| Trigger: at random | 69.9 ± 1.1 | +6.8 ± 2.5 | -4.0 ± 1.0 | 6.8 | 0.9 / 1.0 | 0.1 / 0.2 | 24 | 19 |
+| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Student | 63.1 ± 1.7 | n/a | -10.8 ± 3.5 | 0.0 | 0.5 / 0.9 | n/a | n/a |
+| Student + own memory | 69.5 ± 1.8 | +6.4 ± 0.7 | -4.4 ± 3.2 | 0.0 | 2.3 / 2.7 | n/a | n/a |
+| Cascade | 62.5 ± 0.6 | -0.6 ± 1.5 | -11.4 ± 2.6 | 7.2 | 0.5 / 0.9 | 0.0 / 0.1 | 7 |
+| **MaC&TTD (ours)** | 73.9 ± 2.0 | +10.8 ± 3.5 | n/a | 4.7 | 0.8 / 0.9 | 0.1 / 0.2 | 16 |
+| Teacher | 71.8 ± 2.7 | +8.7 ± 4.1 | -2.1 ± 3.3 | 100.0 | n/a | 0.5 / 1.0 | 100 |
+| Student, confidence recorded | 62.5 ± 1.7 | -0.6 ± 0.0 | -11.4 ± 3.5 | 0.0 | 1.0 / 1.7 | n/a | n/a |
+| Student + own memory on demand | 62.3 ± 4.3 | -0.8 ± 3.5 | -11.6 ± 4.6 | 0.0 | 0.9 / 1.0 | n/a | n/a |
+| Own notes, our trigger | 62.3 ± 4.3 | -0.8 ± 3.5 | -11.6 ± 4.6 | 4.7 | 0.9 / 1.0 | 0.0 / 0.1 | 5 |
+| No notes, our trigger | 63.6 ± 2.0 | +0.6 ± 1.0 | -10.2 ± 4.0 | 4.7 | 0.5 / 0.9 | 0.0 / 0.1 | 5 |
+| Trigger: at random | 69.9 ± 1.1 | +6.8 ± 2.5 | -4.0 ± 1.0 | 6.8 | 0.9 / 1.0 | 0.1 / 0.2 | 24 |
 
 **BFCL V4 multi-turn** (10.0% of the tasks)
 
-| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) | Time / task (s) |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Student | 45.4 ± 5.1 | n/a | -6.2 ± 4.3 | 0.0 | 61.1 / 2.9 | n/a | n/a | 67 |
-| Student + own memory | 47.1 ± 2.9 | +1.7 ± 4.4 | -4.6 ± 2.6 | 0.0 | 75.7 / 5.6 | n/a | n/a | 86 |
-| Cascade | 52.1 ± 1.9 | +6.7 ± 6.9 | +0.4 ± 2.6 | 15.0 | 61.7 / 2.7 | 8.8 / 0.7 | 15 | 240 |
-| **MaC&TTD (ours)** | 51.7 ± 0.7 | +6.2 ± 4.3 | n/a | 0.8 | 69.2 / 3.6 | 0.6 / 0.0 | 1 | 85 |
-| Teacher | 67.5 ± 4.3 | +22.1 ± 9.4 | +15.8 ± 5.1 | 100.0 | n/a | 61.7 / 3.3 | 100 | 878 |
-| Student, confidence recorded | 47.9 ± 1.9 | +2.5 ± 3.3 | -3.8 ± 1.2 | 0.0 | 63.7 / 3.7 | n/a | n/a | 69 |
-| Student + own memory on demand | 47.1 ± 5.2 | +1.7 ± 4.0 | -4.6 ± 4.7 | 0.0 | 69.7 / 3.5 | n/a | n/a | 88 |
-| Own notes, our trigger | 47.5 ± 4.5 | +2.1 ± 3.6 | -4.2 ± 4.0 | 0.8 | 69.7 / 3.5 | 0.4 / 0.0 | 1 | 95 |
-| No notes, our trigger | 45.8 ± 4.7 | +0.4 ± 0.7 | -5.8 ± 4.0 | 0.8 | 60.6 / 2.9 | 0.4 / 0.0 | 1 | 74 |
-| Trigger: at random | 52.9 ± 3.1 | +7.5 ± 7.8 | +1.2 ± 3.8 | 14.6 | 70.0 / 3.5 | 9.1 / 0.9 | 15 | 95 |
+| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Student | 45.4 ± 5.1 | n/a | -6.2 ± 4.3 | 0.0 | 61.1 / 2.9 | n/a | n/a |
+| Student + own memory | 47.1 ± 2.9 | +1.7 ± 4.4 | -4.6 ± 2.6 | 0.0 | 75.7 / 5.6 | n/a | n/a |
+| Cascade | 52.1 ± 1.9 | +6.7 ± 6.9 | +0.4 ± 2.6 | 15.0 | 61.7 / 2.7 | 8.8 / 0.7 | 15 |
+| **MaC&TTD (ours)** | 51.7 ± 0.7 | +6.2 ± 4.3 | n/a | 0.8 | 69.2 / 3.6 | 0.6 / 0.0 | 1 |
+| Teacher | 67.5 ± 4.3 | +22.1 ± 9.4 | +15.8 ± 5.1 | 100.0 | n/a | 61.7 / 3.3 | 100 |
+| Student, confidence recorded | 47.9 ± 1.9 | +2.5 ± 3.3 | -3.8 ± 1.2 | 0.0 | 63.7 / 3.7 | n/a | n/a |
+| Student + own memory on demand | 47.1 ± 5.2 | +1.7 ± 4.0 | -4.6 ± 4.7 | 0.0 | 69.7 / 3.5 | n/a | n/a |
+| Own notes, our trigger | 47.5 ± 4.5 | +2.1 ± 3.6 | -4.2 ± 4.0 | 0.8 | 69.7 / 3.5 | 0.4 / 0.0 | 1 |
+| No notes, our trigger | 45.8 ± 4.7 | +0.4 ± 0.7 | -5.8 ± 4.0 | 0.8 | 60.6 / 2.9 | 0.4 / 0.0 | 1 |
+| Trigger: at random | 52.9 ± 3.1 | +7.5 ± 7.8 | +1.2 ± 3.8 | 14.6 | 70.0 / 3.5 | 9.1 / 0.9 | 15 |
 
 ## 5. The tasks our trigger leaves to the student
 
@@ -146,33 +144,33 @@ The same tasks in every row: those MaC&TTD's trigger does not send to the teache
 
 **DDXPlus** (93.4% of the tasks)
 
-| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) | Time / task (s) |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Student | 65.4 ± 0.5 | n/a | -7.2 ± 2.8 | 0.0 | 0.5 / 0.9 | n/a | n/a | 17 |
-| Student + own memory | 69.5 ± 0.4 | +4.1 ± 0.5 | -3.1 ± 2.9 | 0.0 | 2.3 / 2.7 | n/a | n/a | 17 |
-| Cascade | 65.3 ± 0.3 | -0.1 ± 0.3 | -7.3 ± 2.8 | 6.6 | 0.5 / 0.9 | 0.0 / 0.1 | 7 | 22 |
-| **MaC&TTD (ours)** | 72.6 ± 2.5 | +7.2 ± 2.8 | n/a | 0.0 | 0.8 / 0.9 | n/a | n/a | 19 |
-| Teacher | 73.2 ± 0.3 | +7.8 ± 0.5 | +0.6 ± 2.7 | 100.0 | n/a | 0.5 / 1.0 | 100 | 57 |
-| Student, confidence recorded | 64.9 ± 0.8 | -0.5 ± 0.9 | -7.7 ± 3.2 | 0.0 | 1.1 / 1.7 | n/a | n/a | 17 |
-| Student + own memory on demand | 63.3 ± 4.1 | -2.1 ± 4.5 | -9.3 ± 2.7 | 0.0 | 0.8 / 0.9 | n/a | n/a | 18 |
-| Own notes, our trigger | 63.3 ± 4.1 | -2.1 ± 4.5 | -9.3 ± 2.7 | 0.0 | 0.8 / 0.9 | n/a | n/a | 18 |
-| No notes, our trigger | 65.4 ± 0.5 | +0.0 ± 0.0 | -7.2 ± 2.8 | 0.0 | 0.5 / 0.9 | n/a | n/a | 17 |
-| Trigger: at random | 67.1 ± 1.1 | +1.7 ± 1.6 | -5.5 ± 2.7 | 6.7 | 0.9 / 1.0 | 0.1 / 0.2 | 22 | 19 |
+| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Student | 65.4 ± 0.5 | n/a | -7.2 ± 2.8 | 0.0 | 0.5 / 0.9 | n/a | n/a |
+| Student + own memory | 69.5 ± 0.4 | +4.1 ± 0.5 | -3.1 ± 2.9 | 0.0 | 2.3 / 2.7 | n/a | n/a |
+| Cascade | 65.3 ± 0.3 | -0.1 ± 0.3 | -7.3 ± 2.8 | 6.6 | 0.5 / 0.9 | 0.0 / 0.1 | 7 |
+| **MaC&TTD (ours)** | 72.6 ± 2.5 | +7.2 ± 2.8 | n/a | 0.0 | 0.8 / 0.9 | n/a | n/a |
+| Teacher | 73.2 ± 0.3 | +7.8 ± 0.5 | +0.6 ± 2.7 | 100.0 | n/a | 0.5 / 1.0 | 100 |
+| Student, confidence recorded | 64.9 ± 0.8 | -0.5 ± 0.9 | -7.7 ± 3.2 | 0.0 | 1.1 / 1.7 | n/a | n/a |
+| Student + own memory on demand | 63.3 ± 4.1 | -2.1 ± 4.5 | -9.3 ± 2.7 | 0.0 | 0.8 / 0.9 | n/a | n/a |
+| Own notes, our trigger | 63.3 ± 4.1 | -2.1 ± 4.5 | -9.3 ± 2.7 | 0.0 | 0.8 / 0.9 | n/a | n/a |
+| No notes, our trigger | 65.4 ± 0.5 | +0.0 ± 0.0 | -7.2 ± 2.8 | 0.0 | 0.5 / 0.9 | n/a | n/a |
+| Trigger: at random | 67.1 ± 1.1 | +1.7 ± 1.6 | -5.5 ± 2.7 | 6.7 | 0.9 / 1.0 | 0.1 / 0.2 | 22 |
 
 **BFCL V4 multi-turn** (86.1% of the tasks)
 
-| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) | Time / task (s) |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Student | 45.3 ± 2.2 | n/a | -2.3 ± 2.5 | 0.0 | 64.0 / 2.9 | n/a | n/a | 70 |
-| Student + own memory | 45.4 ± 1.1 | +0.1 ± 3.2 | -2.1 ± 2.2 | 0.0 | 75.4 / 5.5 | n/a | n/a | 86 |
-| Cascade | 47.8 ± 2.2 | +2.5 ± 3.1 | +0.2 ± 0.7 | 13.5 | 64.4 / 2.9 | 8.2 / 0.6 | 13 | 230 |
-| **MaC&TTD (ours)** | 47.6 ± 1.5 | +2.3 ± 2.5 | n/a | 0.0 | 70.6 / 3.4 | n/a | n/a | 79 |
-| Teacher | 63.7 ± 0.9 | +18.4 ± 2.7 | +16.1 ± 0.9 | 100.0 | n/a | 63.3 / 3.4 | 100 | 967 |
-| Student, confidence recorded | 44.0 ± 1.6 | -1.3 ± 2.3 | -3.6 ± 0.4 | 0.0 | 66.5 / 3.8 | n/a | n/a | 75 |
-| Student + own memory on demand | 43.9 ± 3.0 | -1.4 ± 3.7 | -3.7 ± 4.5 | 0.0 | 71.3 / 3.4 | n/a | n/a | 85 |
-| Own notes, our trigger | 43.9 ± 3.0 | -1.4 ± 3.7 | -3.7 ± 4.5 | 0.0 | 71.3 / 3.4 | n/a | n/a | 85 |
-| No notes, our trigger | 45.3 ± 2.2 | +0.0 ± 0.0 | -2.3 ± 2.5 | 0.0 | 64.0 / 2.9 | n/a | n/a | 70 |
-| Trigger: at random | 51.1 ± 1.2 | +5.8 ± 2.8 | +3.5 ± 0.7 | 14.0 | 71.7 / 3.5 | 9.1 / 0.8 | 15 | 93 |
+| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Student | 45.3 ± 2.2 | n/a | -2.3 ± 2.5 | 0.0 | 64.0 / 2.9 | n/a | n/a |
+| Student + own memory | 45.4 ± 1.1 | +0.1 ± 3.2 | -2.1 ± 2.2 | 0.0 | 75.4 / 5.5 | n/a | n/a |
+| Cascade | 47.8 ± 2.2 | +2.5 ± 3.1 | +0.2 ± 0.7 | 13.5 | 64.4 / 2.9 | 8.2 / 0.6 | 13 |
+| **MaC&TTD (ours)** | 47.6 ± 1.5 | +2.3 ± 2.5 | n/a | 0.0 | 70.6 / 3.4 | n/a | n/a |
+| Teacher | 63.7 ± 0.9 | +18.4 ± 2.7 | +16.1 ± 0.9 | 100.0 | n/a | 63.3 / 3.4 | 100 |
+| Student, confidence recorded | 44.0 ± 1.6 | -1.3 ± 2.3 | -3.6 ± 0.4 | 0.0 | 66.5 / 3.8 | n/a | n/a |
+| Student + own memory on demand | 43.9 ± 3.0 | -1.4 ± 3.7 | -3.7 ± 4.5 | 0.0 | 71.3 / 3.4 | n/a | n/a |
+| Own notes, our trigger | 43.9 ± 3.0 | -1.4 ± 3.7 | -3.7 ± 4.5 | 0.0 | 71.3 / 3.4 | n/a | n/a |
+| No notes, our trigger | 45.3 ± 2.2 | +0.0 ± 0.0 | -2.3 ± 2.5 | 0.0 | 64.0 / 2.9 | n/a | n/a |
+| Trigger: at random | 51.1 ± 1.2 | +5.8 ± 2.8 | +3.5 ± 0.7 | 14.0 | 71.7 / 3.5 | 9.1 / 0.8 | 15 |
 
 ## 6. The tasks our trigger sends to the teacher
 
@@ -180,33 +178,33 @@ The same tasks in every row: those MaC&TTD's trigger sends to the teacher. Token
 
 **DDXPlus** (6.6% of the tasks)
 
-| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) | Time / task (s) |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Student | 58.7 ± 5.1 | n/a | -12.0 ± 2.3 | 0.0 | 0.4 / 0.9 | n/a | n/a | 17 |
-| Student + own memory | 65.4 ± 9.8 | +6.7 ± 5.2 | -5.3 ± 6.3 | 0.0 | 2.1 / 2.6 | n/a | n/a | 16 |
-| Cascade | 60.6 ± 5.9 | +2.0 ± 0.9 | -10.0 ± 3.1 | 7.3 | 0.4 / 0.9 | 0.0 / 0.1 | 8 | 22 |
-| **MaC&TTD (ours)** | 70.7 ± 3.5 | +12.0 ± 2.3 | n/a | 100.0 | 1.7 / 1.8 | 1.6 / 3.0 | 308 | 57 |
-| Teacher | 72.9 ± 2.4 | +14.2 ± 3.6 | +2.2 ± 3.3 | 100.0 | n/a | 0.4 / 1.1 | 100 | 63 |
-| Student, confidence recorded | 59.0 ± 5.3 | +0.3 ± 0.5 | -11.7 ± 2.7 | 0.0 | 0.9 / 1.6 | n/a | n/a | 17 |
-| Student + own memory on demand | 57.7 ± 7.5 | -1.0 ± 2.4 | -13.0 ± 4.4 | 0.0 | 2.1 / 2.6 | n/a | n/a | 17 |
-| Own notes, our trigger | 72.9 ± 2.4 | +14.2 ± 3.6 | +2.2 ± 3.3 | 100.0 | 2.1 / 2.6 | 0.4 / 1.1 | 100 | 63 |
-| No notes, our trigger | 72.9 ± 2.4 | +14.2 ± 3.6 | +2.2 ± 3.3 | 100.0 | n/a | 0.4 / 1.1 | 100 | 63 |
-| Trigger: at random | 65.0 ± 5.6 | +6.3 ± 0.7 | -5.7 ± 2.9 | 5.5 | 0.7 / 0.9 | 0.1 / 0.2 | 18 | 18 |
+| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Student | 58.7 ± 5.1 | n/a | -12.0 ± 2.3 | 0.0 | 0.4 / 0.9 | n/a | n/a |
+| Student + own memory | 65.4 ± 9.8 | +6.7 ± 5.2 | -5.3 ± 6.3 | 0.0 | 2.1 / 2.6 | n/a | n/a |
+| Cascade | 60.6 ± 5.9 | +2.0 ± 0.9 | -10.0 ± 3.1 | 7.3 | 0.4 / 0.9 | 0.0 / 0.1 | 8 |
+| **MaC&TTD (ours)** | 70.7 ± 3.5 | +12.0 ± 2.3 | n/a | 100.0 | 1.7 / 1.8 | 1.6 / 3.0 | 308 |
+| Teacher | 72.9 ± 2.4 | +14.2 ± 3.6 | +2.2 ± 3.3 | 100.0 | n/a | 0.4 / 1.1 | 100 |
+| Student, confidence recorded | 59.0 ± 5.3 | +0.3 ± 0.5 | -11.7 ± 2.7 | 0.0 | 0.9 / 1.6 | n/a | n/a |
+| Student + own memory on demand | 57.7 ± 7.5 | -1.0 ± 2.4 | -13.0 ± 4.4 | 0.0 | 2.1 / 2.6 | n/a | n/a |
+| Own notes, our trigger | 72.9 ± 2.4 | +14.2 ± 3.6 | +2.2 ± 3.3 | 100.0 | 2.1 / 2.6 | 0.4 / 1.1 | 100 |
+| No notes, our trigger | 72.9 ± 2.4 | +14.2 ± 3.6 | +2.2 ± 3.3 | 100.0 | n/a | 0.4 / 1.1 | 100 |
+| Trigger: at random | 65.0 ± 5.6 | +6.3 ± 0.7 | -5.7 ± 2.9 | 5.5 | 0.7 / 0.9 | 0.1 / 0.2 | 18 |
 
 **BFCL V4 multi-turn** (13.9% of the tasks)
 
-| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) | Time / task (s) |
-| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| Student | 47.1 ± 3.9 | n/a | -16.6 ± 2.3 | 0.0 | 58.2 / 3.1 | n/a | n/a | 75 |
-| Student + own memory | 46.6 ± 3.0 | -0.5 ± 2.7 | -17.1 ± 1.0 | 0.0 | 68.1 / 5.3 | n/a | n/a | 82 |
-| Cascade | 49.2 ± 2.6 | +2.0 ± 4.3 | -14.5 ± 4.0 | 16.5 | 57.1 / 3.0 | 9.1 / 0.8 | 16 | 284 |
-| **MaC&TTD (ours)** | 63.7 ± 2.1 | +16.6 ± 2.3 | n/a | 100.0 | 67.0 / 4.6 | 63.1 / 5.6 | 110 | 483 |
-| Teacher | 63.2 ± 4.0 | +16.0 ± 5.4 | -0.5 ± 3.3 | 100.0 | n/a | 59.1 / 3.6 | 100 | 1018 |
-| Student, confidence recorded | 45.6 ± 2.8 | -1.6 ± 4.4 | -18.1 ± 4.1 | 0.0 | 59.0 / 3.7 | n/a | n/a | 77 |
-| Student + own memory on demand | 43.6 ± 0.8 | -3.6 ± 3.9 | -20.1 ± 1.8 | 0.0 | 71.0 / 5.6 | n/a | n/a | 87 |
-| Own notes, our trigger | 63.2 ± 4.0 | +16.0 ± 5.4 | -0.5 ± 3.3 | 100.0 | 71.0 / 5.6 | 59.1 / 3.6 | 100 | 1018 |
-| No notes, our trigger | 63.2 ± 4.0 | +16.0 ± 5.4 | -0.5 ± 3.3 | 100.0 | n/a | 59.1 / 3.6 | 100 | 1018 |
-| Trigger: at random | 47.1 ± 0.8 | -0.0 ± 4.2 | -16.6 ± 2.8 | 13.1 | 65.8 / 3.7 | 8.6 / 0.7 | 15 | 99 |
+| Configuration | Accuracy (%) | − Student | − MaC&TTD | Teacher calls (%) | Student tokens / task in / out (K) | Teacher tokens / task in / out (K) | Teacher tokens (% of Teacher row) |
+| --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| Student | 47.1 ± 3.9 | n/a | -16.6 ± 2.3 | 0.0 | 58.2 / 3.1 | n/a | n/a |
+| Student + own memory | 46.6 ± 3.0 | -0.5 ± 2.7 | -17.1 ± 1.0 | 0.0 | 68.1 / 5.3 | n/a | n/a |
+| Cascade | 49.2 ± 2.6 | +2.0 ± 4.3 | -14.5 ± 4.0 | 16.5 | 57.1 / 3.0 | 9.1 / 0.8 | 16 |
+| **MaC&TTD (ours)** | 63.7 ± 2.1 | +16.6 ± 2.3 | n/a | 100.0 | 67.0 / 4.6 | 63.1 / 5.6 | 110 |
+| Teacher | 63.2 ± 4.0 | +16.0 ± 5.4 | -0.5 ± 3.3 | 100.0 | n/a | 59.1 / 3.6 | 100 |
+| Student, confidence recorded | 45.6 ± 2.8 | -1.6 ± 4.4 | -18.1 ± 4.1 | 0.0 | 59.0 / 3.7 | n/a | n/a |
+| Student + own memory on demand | 43.6 ± 0.8 | -3.6 ± 3.9 | -20.1 ± 1.8 | 0.0 | 71.0 / 5.6 | n/a | n/a |
+| Own notes, our trigger | 63.2 ± 4.0 | +16.0 ± 5.4 | -0.5 ± 3.3 | 100.0 | 71.0 / 5.6 | 59.1 / 3.6 | 100 |
+| No notes, our trigger | 63.2 ± 4.0 | +16.0 ± 5.4 | -0.5 ± 3.3 | 100.0 | n/a | 59.1 / 3.6 | 100 |
+| Trigger: at random | 47.1 ± 0.8 | -0.0 ± 4.2 | -16.6 ± 2.8 | 13.1 | 65.8 / 3.7 | 8.6 / 0.7 | 15 |
 
 ## 7. Accuracy by tenth of the stream
 

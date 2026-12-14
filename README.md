@@ -127,3 +127,7 @@ The script that writes the paper's numbers (`paper_v3/generated/numbers.tex`) is
 - [docs/GEMINI.md](docs/GEMINI.md): a teacher on Gemini through Agent Platform (`backend: vertex`, e.g. `teacher_flash_38_vertex`), not used by the paper's runs.
 - [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), [docs/PAPER_APPENDIX.md](docs/PAPER_APPENDIX.md): the paper's tables and its worked example.
 - [docs/PAPER_RESULTS_FULL.md](docs/PAPER_RESULTS_FULL.md): every run of the paper, with every measure the rows hold (accuracy by seed and part of the stream, tokens, requests, the memory, which tasks a trigger picks). The conditions of earlier versions of the paper are in the history, up to commit `9550536`, with the write-ups of those experiments.
+
+## License
+
+Copyright 2026 the handoff authors. The code is under the [Apache License 2.0](LICENSE). The datasets and checkpoints keep their own licenses, listed in [docs/LICENSES.md](docs/LICENSES.md); this repository redistributes none of them.

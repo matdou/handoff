@@ -1,6 +1,6 @@
 """ReasoningBank's LLM components (Ouyang et al., ICLR 2026): the actor answers with retrieved memory items, the
 judge labels the answer a success or failure without the gold answer, and the extractor turns it into memory items.
-Each takes the LLM it runs on. Prompts follow github.com/google-research/reasoning-bank (WebArena), adapted from
+Each takes the LLM it runs on. Prompts follow github.com/google-research/reasoning-bank (WebArena, Apache-2.0), adapted from
 web-agent trajectories to these benchmarks' answers. `bench` is a benchmark module from handoff.bench."""
 
 import re

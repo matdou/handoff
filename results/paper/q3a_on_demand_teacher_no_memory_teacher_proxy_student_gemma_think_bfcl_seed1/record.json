@@ -1,0 +1,102 @@
+{
+  "run": "q3a_on_demand_teacher_no_memory_teacher_proxy_student_gemma_think_bfcl_seed1",
+  "method": "MaRTTD (ours)",
+  "in_the_paper": "MaRTTD; its trigger's decisions in Confidence cascade, Own notes and No notes",
+  "condition": "q3a_on_demand_teacher_no_memory",
+  "benchmark": "bfcl",
+  "seed": 1,
+  "configuration": {
+    "models": {
+      "teacher": "google/gemma-4-31B-it-qat-w4a16-ct@52f3f65bc7a0",
+      "student": "google/gemma-4-E4B-it@ee0ef6023621"
+    },
+    "context_length": 32768,
+    "max_output_tokens": 30000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    },
+    "tasks_in_flight": 16,
+    "memory": {
+      "embedder": "Qwen/Qwen3-Embedding-0.6B@97b0c614be4d",
+      "tasks_retrieved": 1,
+      "judge_and_extractor_max_tokens": 16384,
+      "reranker": "Qwen/Qwen3-Reranker-0.6B@e61197ed4502",
+      "reranker_instruction": "Suppose a student has solved the Document and noted what it learned. Judge whether those learnings would apply directly to solving the Query"
+    },
+    "vllm_flags": "--max-model-len 32768 --reasoning-parser gemma4 --gpu-memory-utilization 0.90 --enable-prefix-caching, one server per model"
+  },
+  "hardware": {
+    "cluster": "Insomnia (Columbia), Slurm",
+    "gpu_type": "NVIDIA RTX A6000 (48 GB)",
+    "gpu_count": 2,
+    "gpu_hours": 4.35,
+    "gpu_hours_running": 4.01,
+    "jobs": [
+      {
+        "slurm_job": "14262847",
+        "started": "2026-12-06T03:48:38",
+        "node": "ins083",
+        "job_hours": 1.5,
+        "run_active_hours": 1.339,
+        "shared_with": [
+          "q1_on_demand_teacher_no_memory"
+        ],
+        "share_of_job": 0.5,
+        "gpu_hours": 1.5,
+        "gpu_hours_running": 1.339,
+        "state": "TIMEOUT",
+        "rows": 331
+      },
+      {
+        "slurm_job": "14280020",
+        "started": "2026-12-09T18:56:27",
+        "node": "ins085",
+        "job_hours": 1.423,
+        "run_active_hours": 1.336,
+        "shared_with": [],
+        "share_of_job": 1.0,
+        "gpu_hours": 2.846,
+        "gpu_hours_running": 2.671,
+        "state": "COMPLETED",
+        "rows": 469
+      }
+    ]
+  },
+  "software": {
+    "python": "3.12",
+    "vllm": "0.30.0+cu129",
+    "torch": "2.13.0+cu129",
+    "cuda_of_the_wheels": "12.9",
+    "gpu_driver": "not logged",
+    "transformers": "5.19.0",
+    "sentence_transformers": "6.2.0",
+    "bfcl_eval": "2026.3.23",
+    "code_commits": [
+      "3a529e5e7740cd46009cdeef6a39148bb869746b"
+    ]
+  },
+  "metrics": {
+    "tasks": 800,
+    "accuracy": 48.88,
+    "accuracy_first_half": 49.5,
+    "accuracy_second_half": 48.25,
+    "accuracy_last_tenth": 51.25,
+    "teacher_answers_pct": 13.25,
+    "tokens": {
+      "student": {
+        "in": 56655982,
+        "out": 2878044
+      },
+      "teacher": {
+        "in": 6459058,
+        "out": 578654
+      }
+    },
+    "notes_written": 279
+  }
+}

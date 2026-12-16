@@ -1,8 +1,10 @@
 .DS_Store
 *.pdf
+!deliverables/*.pdf
 *.local.txt
 .env
-results/
+results/*
+!results/paper/
 .cache/
 slurm-*.out
 __pycache__/

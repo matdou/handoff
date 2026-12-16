@@ -4,7 +4,8 @@ The data tables of the paper (`paper_v3/main.tex`), in its order. Student `stude
 `teacher_proxy` (Gemma 4 31B, 4-bit), both with thinking on. DDXPlus (1,764 tasks a stream) and BFCL V4 multi-turn
 (800 tasks a stream), three streams (seeds 0, 1, 2). How to make the runs: [README](../README.md#reproduce-the-paper).
 The worked example of the paper's appendix is in [PAPER_APPENDIX.md](PAPER_APPENDIX.md), and every run's measures,
-beyond what the paper shows, in [PAPER_RESULTS_FULL.md](PAPER_RESULTS_FULL.md).
+beyond what the paper shows, in [PAPER_RESULTS_FULL.md](PAPER_RESULTS_FULL.md). The logs behind every number are in
+[results/paper/](../results/paper/README.md).
 
 - **Accuracy**: % of tasks whose served answer is correct, mean of the three streams. **±**: the standard
   deviation over the three streams; for a difference between two rows, of the three streams' differences.

@@ -1,0 +1,75 @@
+{
+  "run": "no_memory_teacher_teacher_proxy_ddxplus_seed0",
+  "method": "Teacher only",
+  "in_the_paper": "Teacher only; the teacher's answers in Confidence cascade, Own notes and No notes",
+  "condition": "no_memory_teacher",
+  "benchmark": "ddxplus",
+  "seed": 0,
+  "configuration": {
+    "models": {
+      "teacher": "google/gemma-4-31B-it-qat-w4a16-ct@52f3f65bc7a0"
+    },
+    "context_length": 32768,
+    "max_output_tokens": 30000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    },
+    "tasks_in_flight": 16,
+    "memory": null,
+    "vllm_flags": "--max-model-len 32768 --reasoning-parser gemma4 --gpu-memory-utilization 0.90 --enable-prefix-caching, one server per model"
+  },
+  "hardware": {
+    "cluster": "Insomnia (Columbia), Slurm",
+    "gpu_type": "NVIDIA RTX A6000 (48 GB)",
+    "gpu_count": 1,
+    "gpu_hours": 2.47,
+    "gpu_hours_running": 1.77,
+    "jobs": [
+      {
+        "slurm_job": "13745674",
+        "started": "2026-11-02T06:14:39",
+        "node": "ins086",
+        "job_hours": 2.472,
+        "run_active_hours": 1.767,
+        "shared_with": [],
+        "share_of_job": 1.0,
+        "gpu_hours": 2.472,
+        "gpu_hours_running": 1.767,
+        "state": "COMPLETED",
+        "rows": 1764
+      }
+    ]
+  },
+  "software": {
+    "python": "3.14",
+    "vllm": "0.30.0+cu129",
+    "torch": "2.13.0+cu129",
+    "cuda_of_the_wheels": "12.9",
+    "gpu_driver": "not logged",
+    "transformers": "5.19.0",
+    "sentence_transformers": "6.2.0",
+    "code_commits": [
+      "e0fe61353589ed1577a7434183fee5058afd7af8"
+    ]
+  },
+  "metrics": {
+    "tasks": 1764,
+    "accuracy": 73.24,
+    "accuracy_first_half": 74.49,
+    "accuracy_second_half": 72.0,
+    "accuracy_last_tenth": 72.73,
+    "teacher_answers_pct": 100.0,
+    "tokens": {
+      "teacher": {
+        "in": 877619,
+        "out": 1731673
+      }
+    },
+    "notes_written": 0
+  }
+}

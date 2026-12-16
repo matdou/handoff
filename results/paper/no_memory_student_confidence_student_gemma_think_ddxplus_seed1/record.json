@@ -1,0 +1,75 @@
+{
+  "run": "no_memory_student_confidence_student_gemma_think_ddxplus_seed1",
+  "method": "Student only, with the probability of its answer recorded",
+  "in_the_paper": "the student's answers in Confidence cascade",
+  "condition": "no_memory_student_confidence",
+  "benchmark": "ddxplus",
+  "seed": 1,
+  "configuration": {
+    "models": {
+      "student": "google/gemma-4-E4B-it@ee0ef6023621"
+    },
+    "context_length": 32768,
+    "max_output_tokens": 30000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    },
+    "tasks_in_flight": 16,
+    "memory": null,
+    "vllm_flags": "--max-model-len 32768 --reasoning-parser gemma4 --gpu-memory-utilization 0.90 --enable-prefix-caching, one server per model"
+  },
+  "hardware": {
+    "cluster": "Insomnia (Columbia), Slurm",
+    "gpu_type": "NVIDIA RTX A6000 (48 GB)",
+    "gpu_count": 1,
+    "gpu_hours": 1.12,
+    "gpu_hours_running": 1.01,
+    "jobs": [
+      {
+        "slurm_job": "14286766",
+        "started": "2026-12-08T16:01:24",
+        "node": "ins092",
+        "job_hours": 1.119,
+        "run_active_hours": 1.014,
+        "shared_with": [],
+        "share_of_job": 1.0,
+        "gpu_hours": 1.119,
+        "gpu_hours_running": 1.014,
+        "state": "COMPLETED",
+        "rows": 1764
+      }
+    ]
+  },
+  "software": {
+    "python": "3.12",
+    "vllm": "0.30.0+cu129",
+    "torch": "2.13.0+cu129",
+    "cuda_of_the_wheels": "12.9",
+    "gpu_driver": "not logged",
+    "transformers": "5.19.0",
+    "sentence_transformers": "6.2.0",
+    "code_commits": [
+      "c7c412af304cdbe7a2a4e805a0d03cc87f2c0dd0"
+    ]
+  },
+  "metrics": {
+    "tasks": 1764,
+    "accuracy": 64.34,
+    "accuracy_first_half": 63.83,
+    "accuracy_second_half": 64.85,
+    "accuracy_last_tenth": 64.2,
+    "teacher_answers_pct": 0.0,
+    "tokens": {
+      "student": {
+        "in": 1847108,
+        "out": 2990197
+      }
+    },
+    "notes_written": 0
+  }
+}

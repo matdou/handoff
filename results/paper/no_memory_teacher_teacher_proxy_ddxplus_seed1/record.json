@@ -1,0 +1,75 @@
+{
+  "run": "no_memory_teacher_teacher_proxy_ddxplus_seed1",
+  "method": "Teacher only",
+  "in_the_paper": "Teacher only; the teacher's answers in Confidence cascade, Own notes and No notes",
+  "condition": "no_memory_teacher",
+  "benchmark": "ddxplus",
+  "seed": 1,
+  "configuration": {
+    "models": {
+      "teacher": "google/gemma-4-31B-it-qat-w4a16-ct@52f3f65bc7a0"
+    },
+    "context_length": 32768,
+    "max_output_tokens": 30000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    },
+    "tasks_in_flight": 16,
+    "memory": null,
+    "vllm_flags": "--max-model-len 32768 --reasoning-parser gemma4 --gpu-memory-utilization 0.90 --enable-prefix-caching, one server per model"
+  },
+  "hardware": {
+    "cluster": "Insomnia (Columbia), Slurm",
+    "gpu_type": "NVIDIA RTX A6000 (48 GB)",
+    "gpu_count": 1,
+    "gpu_hours": 1.95,
+    "gpu_hours_running": 1.8,
+    "jobs": [
+      {
+        "slurm_job": "13826536",
+        "started": "2026-11-07T10:18:13",
+        "node": "ins094",
+        "job_hours": 1.947,
+        "run_active_hours": 1.8,
+        "shared_with": [],
+        "share_of_job": 1.0,
+        "gpu_hours": 1.947,
+        "gpu_hours_running": 1.8,
+        "state": "COMPLETED",
+        "rows": 1764
+      }
+    ]
+  },
+  "software": {
+    "python": "3.14",
+    "vllm": "0.30.0+cu129",
+    "torch": "2.13.0+cu129",
+    "cuda_of_the_wheels": "12.9",
+    "gpu_driver": "not logged",
+    "transformers": "5.19.0",
+    "sentence_transformers": "6.2.0",
+    "code_commits": [
+      "2ffc149946534ec4576171946d8cf3dc81c91607"
+    ]
+  },
+  "metrics": {
+    "tasks": 1764,
+    "accuracy": 73.02,
+    "accuracy_first_half": 72.22,
+    "accuracy_second_half": 73.81,
+    "accuracy_last_tenth": 68.75,
+    "teacher_answers_pct": 100.0,
+    "tokens": {
+      "teacher": {
+        "in": 877619,
+        "out": 1738876
+      }
+    },
+    "notes_written": 0
+  }
+}

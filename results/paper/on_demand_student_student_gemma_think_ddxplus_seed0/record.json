@@ -1,0 +1,81 @@
+{
+  "run": "on_demand_student_student_gemma_think_ddxplus_seed0",
+  "method": "Student with its own notes, written on the novel tasks only",
+  "in_the_paper": "the student's answers in the Own notes ablation",
+  "condition": "on_demand_student",
+  "benchmark": "ddxplus",
+  "seed": 0,
+  "configuration": {
+    "models": {
+      "student": "google/gemma-4-E4B-it@ee0ef6023621"
+    },
+    "context_length": 32768,
+    "max_output_tokens": 30000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    },
+    "tasks_in_flight": 16,
+    "memory": {
+      "embedder": "Qwen/Qwen3-Embedding-0.6B@97b0c614be4d",
+      "tasks_retrieved": 1,
+      "judge_and_extractor_max_tokens": 16384,
+      "reranker": "Qwen/Qwen3-Reranker-0.6B@e61197ed4502",
+      "reranker_instruction": "Suppose a student has solved the Document and noted what it learned. Judge whether those learnings would apply directly to solving the Query"
+    },
+    "vllm_flags": "--max-model-len 32768 --reasoning-parser gemma4 --gpu-memory-utilization 0.90 --enable-prefix-caching, one server per model"
+  },
+  "hardware": {
+    "cluster": "Insomnia (Columbia), Slurm",
+    "gpu_type": "NVIDIA RTX A6000 (48 GB)",
+    "gpu_count": 1,
+    "gpu_hours": 0.76,
+    "gpu_hours_running": 0.68,
+    "jobs": [
+      {
+        "slurm_job": "14280111",
+        "started": "2026-12-08T10:15:01",
+        "node": "ins089",
+        "job_hours": 0.764,
+        "run_active_hours": 0.676,
+        "shared_with": [],
+        "share_of_job": 1.0,
+        "gpu_hours": 0.764,
+        "gpu_hours_running": 0.676,
+        "state": "COMPLETED",
+        "rows": 1764
+      }
+    ]
+  },
+  "software": {
+    "python": "3.12",
+    "vllm": "0.30.0+cu129",
+    "torch": "2.13.0+cu129",
+    "cuda_of_the_wheels": "12.9",
+    "gpu_driver": "not logged",
+    "transformers": "5.19.0",
+    "sentence_transformers": "6.2.0",
+    "code_commits": [
+      "0307d2b2b19889d500f09cc1e7531809011b61a0"
+    ]
+  },
+  "metrics": {
+    "tasks": 1764,
+    "accuracy": 61.45,
+    "accuracy_first_half": 62.02,
+    "accuracy_second_half": 60.88,
+    "accuracy_last_tenth": 61.36,
+    "teacher_answers_pct": 0.0,
+    "tokens": {
+      "student": {
+        "in": 1565034,
+        "out": 1777690
+      }
+    },
+    "notes_written": 303
+  }
+}

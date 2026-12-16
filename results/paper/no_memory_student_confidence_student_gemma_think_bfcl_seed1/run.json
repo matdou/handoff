@@ -1,0 +1,48 @@
+{
+  "run_id": "no_memory_student_confidence_student_gemma_think_bfcl_seed1",
+  "condition": {
+    "name": "no_memory_student_confidence",
+    "benchmark": "ddxplus",
+    "handoff_at": null,
+    "on_demand": false,
+    "at_random": null,
+    "unsure": null,
+    "confidence": true,
+    "phase1": {
+      "actors": [
+        "student"
+      ],
+      "judge": null,
+      "extractor": null,
+      "learn": false,
+      "notes": "always"
+    },
+    "phase2": null,
+    "memory": false,
+    "teacher_memory": true
+  },
+  "models": {
+    "student": {
+      "name": "student_gemma_think",
+      "model_id": "google/gemma-4-E4B-it",
+      "backend": "vllm",
+      "revision": "ee0ef6023621cff504d758262d4e04895a5af4a2",
+      "max_model_len": 32768,
+      "reasoning_parser": "gemma4",
+      "max_tokens": 30000,
+      "sampling": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64,
+        "chat_template_kwargs": {
+          "enable_thinking": true
+        }
+      }
+    }
+  },
+  "memory": null,
+  "benchmark": "bfcl",
+  "seed": 1,
+  "git_commit": "c7c412af304cdbe7a2a4e805a0d03cc87f2c0dd0",
+  "started": "2026-12-09 22:29:12"
+}

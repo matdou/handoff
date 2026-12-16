@@ -1,0 +1,42 @@
+{
+  "run_id": "no_memory_teacher_teacher_proxy_ddxplus_seed1",
+  "condition": {
+    "name": "no_memory_teacher",
+    "benchmark": "math500",
+    "handoff_at": null,
+    "phase1": {
+      "actors": [
+        "teacher"
+      ],
+      "judge": null,
+      "extractor": null,
+      "learn": false
+    },
+    "phase2": null,
+    "memory": false
+  },
+  "models": {
+    "teacher": {
+      "name": "teacher_proxy",
+      "model_id": "google/gemma-4-31B-it-qat-w4a16-ct",
+      "backend": "vllm",
+      "revision": "52f3f65bc7a02d555763bc923bd1d9094898219d",
+      "max_model_len": 32768,
+      "reasoning_parser": "gemma4",
+      "max_tokens": 30000,
+      "sampling": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64,
+        "chat_template_kwargs": {
+          "enable_thinking": true
+        }
+      }
+    }
+  },
+  "memory": null,
+  "benchmark": "ddxplus",
+  "seed": 1,
+  "git_commit": "2ffc149946534ec4576171946d8cf3dc81c91607",
+  "started": "2026-11-07 10:26:59"
+}

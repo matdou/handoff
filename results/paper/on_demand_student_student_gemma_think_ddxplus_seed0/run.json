@@ -1,0 +1,63 @@
+{
+  "run_id": "on_demand_student_student_gemma_think_ddxplus_seed0",
+  "condition": {
+    "name": "on_demand_student",
+    "benchmark": "ddxplus",
+    "handoff_at": null,
+    "on_demand": true,
+    "at_random": null,
+    "phase1": {
+      "actors": [
+        "student"
+      ],
+      "judge": "student",
+      "extractor": "student",
+      "learn": true,
+      "notes": "always"
+    },
+    "phase2": {
+      "actors": [
+        "student"
+      ],
+      "judge": null,
+      "extractor": null,
+      "learn": false,
+      "notes": "always"
+    },
+    "memory": true,
+    "teacher_memory": true
+  },
+  "models": {
+    "student": {
+      "name": "student_gemma_think",
+      "model_id": "google/gemma-4-E4B-it",
+      "backend": "vllm",
+      "revision": "ee0ef6023621cff504d758262d4e04895a5af4a2",
+      "max_model_len": 32768,
+      "reasoning_parser": "gemma4",
+      "max_tokens": 30000,
+      "sampling": {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 64,
+        "chat_template_kwargs": {
+          "enable_thinking": true
+        }
+      }
+    }
+  },
+  "memory": {
+    "name": "reasoningbank",
+    "embedder": "embedder_qwen",
+    "top_k": 1,
+    "max_tokens": 16384,
+    "trigger": {
+      "reranker": "reranker_qwen",
+      "instruction": "Suppose a student has solved the Document and noted what it learned. Judge whether those learnings would apply directly to solving the Query"
+    }
+  },
+  "benchmark": "ddxplus",
+  "seed": 0,
+  "git_commit": "0307d2b2b19889d500f09cc1e7531809011b61a0",
+  "started": "2026-12-08 10:20:23"
+}

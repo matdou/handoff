@@ -1,0 +1,93 @@
+{
+  "run": "full_stream_student_student_gemma_think_bfcl_seed1",
+  "method": "Student + own memory (ReasoningBank)",
+  "in_the_paper": "Student + own memory",
+  "condition": "full_stream_student",
+  "benchmark": "bfcl",
+  "seed": 1,
+  "configuration": {
+    "models": {
+      "student": "google/gemma-4-E4B-it@ee0ef6023621"
+    },
+    "context_length": 32768,
+    "max_output_tokens": 30000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    },
+    "tasks_in_flight": 16,
+    "memory": {
+      "embedder": "Qwen/Qwen3-Embedding-0.6B@97b0c614be4d",
+      "tasks_retrieved": 1,
+      "judge_and_extractor_max_tokens": 16384
+    },
+    "vllm_flags": "--max-model-len 32768 --reasoning-parser gemma4 --gpu-memory-utilization 0.90 --enable-prefix-caching, one server per model"
+  },
+  "hardware": {
+    "cluster": "Insomnia (Columbia), Slurm",
+    "gpu_type": "NVIDIA RTX A6000 (48 GB)",
+    "gpu_count": 1,
+    "gpu_hours": 2.22,
+    "gpu_hours_running": 2.06,
+    "jobs": [
+      {
+        "slurm_job": "14089562",
+        "started": "2026-11-25T04:58:37",
+        "node": "ins080",
+        "job_hours": 1.506,
+        "run_active_hours": 1.391,
+        "shared_with": [],
+        "share_of_job": 1.0,
+        "gpu_hours": 1.506,
+        "gpu_hours_running": 1.391,
+        "state": "TIMEOUT",
+        "rows": 557
+      },
+      {
+        "slurm_job": "14089563",
+        "started": "2026-11-25T08:02:30",
+        "node": "ins092",
+        "job_hours": 1.502,
+        "run_active_hours": 0.673,
+        "shared_with": [],
+        "share_of_job": 0.4747,
+        "gpu_hours": 0.713,
+        "gpu_hours_running": 0.673,
+        "state": "TIMEOUT",
+        "rows": 243
+      }
+    ]
+  },
+  "software": {
+    "python": "3.14",
+    "vllm": "0.30.0+cu129",
+    "torch": "2.13.0+cu129",
+    "cuda_of_the_wheels": "12.9",
+    "gpu_driver": "not logged",
+    "transformers": "5.19.0",
+    "sentence_transformers": "6.2.0",
+    "bfcl_eval": "2026.3.23",
+    "code_commits": [
+      "9ecb109f5da2ea26ab5eec07570a45541c23e94a"
+    ]
+  },
+  "metrics": {
+    "tasks": 800,
+    "accuracy": 47.0,
+    "accuracy_first_half": 48.0,
+    "accuracy_second_half": 46.0,
+    "accuracy_last_tenth": 48.75,
+    "teacher_answers_pct": 0.0,
+    "tokens": {
+      "student": {
+        "in": 59191353,
+        "out": 4383778
+      }
+    },
+    "notes_written": 2246
+  }
+}

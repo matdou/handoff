@@ -1,0 +1,76 @@
+{
+  "run": "no_memory_student_student_gemma_think_bfcl_seed2",
+  "method": "Student only",
+  "in_the_paper": "Student only; the answers of the No notes ablation on the tasks the student keeps",
+  "condition": "no_memory_student",
+  "benchmark": "bfcl",
+  "seed": 2,
+  "configuration": {
+    "models": {
+      "student": "google/gemma-4-E4B-it@ee0ef6023621"
+    },
+    "context_length": 32768,
+    "max_output_tokens": 30000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    },
+    "tasks_in_flight": 16,
+    "memory": null,
+    "vllm_flags": "--max-model-len 32768 --reasoning-parser gemma4 --gpu-memory-utilization 0.90 --enable-prefix-caching, one server per model"
+  },
+  "hardware": {
+    "cluster": "Insomnia (Columbia), Slurm",
+    "gpu_type": "NVIDIA RTX A6000 (48 GB)",
+    "gpu_count": 1,
+    "gpu_hours": 1.02,
+    "gpu_hours_running": 1.0,
+    "jobs": [
+      {
+        "slurm_job": "14089573",
+        "started": "2026-11-25T15:37:49",
+        "node": "ins081",
+        "job_hours": 1.38,
+        "run_active_hours": 0.999,
+        "shared_with": [],
+        "share_of_job": 0.7392,
+        "gpu_hours": 1.02,
+        "gpu_hours_running": 0.999,
+        "state": "COMPLETED",
+        "rows": 800
+      }
+    ]
+  },
+  "software": {
+    "python": "3.14",
+    "vllm": "0.30.0+cu129",
+    "torch": "2.13.0+cu129",
+    "cuda_of_the_wheels": "12.9",
+    "gpu_driver": "not logged",
+    "transformers": "5.19.0",
+    "sentence_transformers": "6.2.0",
+    "bfcl_eval": "2026.3.23",
+    "code_commits": [
+      "9ecb109f5da2ea26ab5eec07570a45541c23e94a"
+    ]
+  },
+  "metrics": {
+    "tasks": 800,
+    "accuracy": 45.25,
+    "accuracy_first_half": 45.75,
+    "accuracy_second_half": 44.75,
+    "accuracy_last_tenth": 42.5,
+    "teacher_answers_pct": 0.0,
+    "tokens": {
+      "student": {
+        "in": 50431752,
+        "out": 2343438
+      }
+    },
+    "notes_written": 0
+  }
+}

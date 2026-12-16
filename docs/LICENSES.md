@@ -1,6 +1,6 @@
 # Licenses
 
-The code in this repository is under the [Apache License 2.0](../LICENSE). It downloads the datasets and checkpoints below from their publishers and redistributes none of them. Licenses checked on 2026-12-14, for the checkpoints at the revisions pinned in `configs/models/`.
+The code in this repository is under the [Apache License 2.0](../LICENSE). It downloads the datasets and checkpoints below from their publishers and has no copy of them, apart from the task text quoted in the runs' logs (see [below](#what-this-repository-contains)). Licenses checked on 2026-12-14, for the checkpoints at the revisions pinned in `configs/models/`.
 
 ## Datasets
 
@@ -30,4 +30,6 @@ The judge and extractor prompts in `src/handoff/reasoningbank.py`, and the memor
 
 - `streams/`: the order of the tasks, as task ids only, without their text or gold answers.
 - `docs/`: our results and, in [PAPER_APPENDIX.md](PAPER_APPENDIX.md), the diagnoses of two DDXPlus tasks and the titles of notes the student wrote.
-- Not included: dataset files, model weights, and the runs' rows (`results/`, ignored by git), which hold model answers and text derived from the tasks.
+- `results/paper/`: the rows of the paper's runs, with the models' answers and notes and the gold answers. BFCL rows hold the conversations, which quote the tasks (Apache-2.0). DDXPlus rows leave out the prompt, which is the patient's text in StreamBench's version; the models' answers and notes still mention symptoms from it.
+- `deliverables/`: the final paper and slides.
+- Not included: dataset files, model weights, and the rows of any other run (the rest of `results/`, ignored by git).

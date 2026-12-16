@@ -1,0 +1,90 @@
+{
+  "run": "no_memory_teacher_teacher_proxy_bfcl_seed1",
+  "method": "Teacher only",
+  "in_the_paper": "Teacher only; the teacher's answers in Confidence cascade, Own notes and No notes",
+  "condition": "no_memory_teacher",
+  "benchmark": "bfcl",
+  "seed": 1,
+  "configuration": {
+    "models": {
+      "teacher": "google/gemma-4-31B-it-qat-w4a16-ct@52f3f65bc7a0"
+    },
+    "context_length": 32768,
+    "max_output_tokens": 30000,
+    "sampling": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 64,
+      "chat_template_kwargs": {
+        "enable_thinking": true
+      }
+    },
+    "tasks_in_flight": 16,
+    "memory": null,
+    "vllm_flags": "--max-model-len 32768 --reasoning-parser gemma4 --gpu-memory-utilization 0.90 --enable-prefix-caching, one server per model"
+  },
+  "hardware": {
+    "cluster": "Insomnia (Columbia), Slurm",
+    "gpu_type": "NVIDIA RTX A6000 (48 GB)",
+    "gpu_count": 1,
+    "gpu_hours": 14.34,
+    "gpu_hours_running": 14.28,
+    "jobs": [
+      {
+        "slurm_job": "13834480",
+        "started": "2026-11-08T06:05:16",
+        "node": "ins094",
+        "job_hours": 12.001,
+        "run_active_hours": 11.975,
+        "shared_with": [],
+        "share_of_job": 1.0,
+        "gpu_hours": 12.001,
+        "gpu_hours_running": 11.975,
+        "state": "TIMEOUT",
+        "rows": 681
+      },
+      {
+        "slurm_job": "14156876",
+        "started": "2026-11-28T18:10:59",
+        "node": "ins094",
+        "job_hours": 2.34,
+        "run_active_hours": 2.309,
+        "shared_with": [],
+        "share_of_job": 1.0,
+        "gpu_hours": 2.34,
+        "gpu_hours_running": 2.309,
+        "state": "COMPLETED",
+        "rows": 119
+      }
+    ]
+  },
+  "software": {
+    "python": "3.14",
+    "vllm": "0.30.0+cu129",
+    "torch": "2.13.0+cu129",
+    "cuda_of_the_wheels": "12.9",
+    "gpu_driver": "not logged",
+    "transformers": "5.19.0",
+    "sentence_transformers": "6.2.0",
+    "bfcl_eval": "2026.3.23",
+    "code_commits": [
+      "9ecb109f5da2ea26ab5eec07570a45541c23e94a",
+      "aeaab39499b2c77c45f37975afdcf187cd512c49"
+    ]
+  },
+  "metrics": {
+    "tasks": 800,
+    "accuracy": 63.88,
+    "accuracy_first_half": 63.5,
+    "accuracy_second_half": 64.25,
+    "accuracy_last_tenth": 70.0,
+    "teacher_answers_pct": 100.0,
+    "tokens": {
+      "teacher": {
+        "in": 50100977,
+        "out": 2680961
+      }
+    },
+    "notes_written": 0
+  }
+}

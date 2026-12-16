@@ -99,7 +99,10 @@ Tip: free jobs wait long for 12 hours of GPU. With `--time-min=1:30:00 --depende
 - **Cascade**: on each stream, the `no_memory_student_confidence` rows with the lowest `confidence.probability`, as many as MaRTTD sends to the teacher on that stream, take the `no_memory_teacher` row's `correct`; the others keep their own.
 - **Own notes** and **No notes** (Table IV): MaRTTD's `new` tasks take the `no_memory_teacher` row's `correct`, the others the `on_demand_student` row's (own notes) or the `no_memory_student` row's (no notes).
 
-The script that writes the paper's numbers (`paper_v3/generated/numbers.tex`) is not in this repository.
+The rows of the paper's 42 runs are in [results/paper/](results/paper/README.md), each with a record of its method, configuration, hardware, software versions and metrics. To recompute the tables from them and compare with the docs (no GPU, no setup):
+```bash
+python results/paper/recompute.py --check
+```
 
 ## How a run works
 
@@ -126,8 +129,10 @@ The script that writes the paper's numbers (`paper_v3/generated/numbers.tex`) is
 - [docs/SHARING_MODELS.md](docs/SHARING_MODELS.md): run from a teammate's downloaded models when the class volume is full.
 - [docs/GEMINI.md](docs/GEMINI.md): a teacher on Gemini through Agent Platform (`backend: vertex`, e.g. `teacher_flash_38_vertex`), not used by the paper's runs.
 - [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), [docs/PAPER_APPENDIX.md](docs/PAPER_APPENDIX.md): the paper's tables and its worked example.
+- [docs/GPU_HOURS.md](docs/GPU_HOURS.md): GPU type, GPU count and GPU-hours of the paper's runs, by method.
+- [deliverables/](deliverables/): the final paper and slides.
 - [docs/PAPER_RESULTS_FULL.md](docs/PAPER_RESULTS_FULL.md): every run of the paper, with every measure the rows hold (accuracy by seed and part of the stream, tokens, requests, the memory, which tasks a trigger picks). The conditions of earlier versions of the paper are in the history, up to commit `9550536`, with the write-ups of those experiments.
 
 ## License
 
-Copyright 2026 the handoff authors. The code is under the [Apache License 2.0](LICENSE). The datasets and checkpoints keep their own licenses, listed in [docs/LICENSES.md](docs/LICENSES.md); this repository redistributes none of them.
+Copyright 2026 the handoff authors. The code is under the [Apache License 2.0](LICENSE). The datasets and checkpoints keep their own licenses, listed in [docs/LICENSES.md](docs/LICENSES.md); this repository has no dataset files or model weights, only the logs of our runs, which quote BFCL's tasks.

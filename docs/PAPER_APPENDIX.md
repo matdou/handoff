@@ -1,7 +1,7 @@
 # Paper appendix
 
 The data of the paper's appendix (`paper_v3/main.tex`, "A Novel Task, Its Notes, and a Later Task"): one task of
-the MaC&TTD run on DDXPlus, first stream (seed 0), its notes, and a later task that reads them. Numbers as of 2026-12-07.
+the MaRTTD run on DDXPlus, first stream (seed 0), its notes, and a later task that reads them. Numbers as of 2026-12-07.
 The paper's tables are in [PAPER_RESULTS.md](PAPER_RESULTS.md).
 
 ## The two tasks

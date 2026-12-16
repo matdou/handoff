@@ -1,6 +1,6 @@
 # handoff
 
-Code of "MaC&TTD: Memory-Aware Cascading and Test-Time Distillation" (Scaling LLMs, Columbia, Fall 2026). A small model, the student (Gemma 4 E4B), serves a stream of tasks with a memory of notes that follows [ReasoningBank](https://github.com/google-research/reasoning-bank). A large model, the teacher (Gemma 4 31B), is called only on the tasks the memory does not cover, and each of those tasks leaves notes for the student. Both run with vLLM on Columbia's Insomnia cluster. Benchmarks: DDXPlus and BFCL multi-turn, three seeded streams each. The paper's tables are in [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), and every run's measures in [docs/PAPER_RESULTS_FULL.md](docs/PAPER_RESULTS_FULL.md).
+Code of "MaRTTD: Memory-Aware Routing and Test-Time Distillation" (Scaling LLMs, Columbia, Fall 2026). A small model, the student (Gemma 4 E4B), serves a stream of tasks with a memory of notes that follows [ReasoningBank](https://github.com/google-research/reasoning-bank). A large model, the teacher (Gemma 4 31B), is called only on the tasks the memory does not cover, and each of those tasks leaves notes for the student. Both run with vLLM on Columbia's Insomnia cluster. Benchmarks: DDXPlus and BFCL multi-turn, three seeded streams each. The paper's tables are in [docs/PAPER_RESULTS.md](docs/PAPER_RESULTS.md), and every run's measures in [docs/PAPER_RESULTS_FULL.md](docs/PAPER_RESULTS_FULL.md).
 
 ## Setup
 
@@ -47,7 +47,7 @@ Once per person. Everything runs on the cluster; the laptop only submits jobs.
 | `no_memory_student` | student | Student |
 | `full_stream_student` | student | Student + own memory (ReasoningBank, the student in every role) |
 | `no_memory_teacher` | teacher | Teacher |
-| `q3a_on_demand_teacher_no_memory` | student, teacher | MaC&TTD (ours) |
+| `q3a_on_demand_teacher_no_memory` | student, teacher | MaRTTD (ours) |
 | `no_memory_student_confidence` | student | Cascade (with `no_memory_teacher`) |
 | `on_demand_student` | student | Table IV: own notes |
 | `q3a_at_random_teacher_no_memory` | student, teacher | Table V: at random |
@@ -96,8 +96,8 @@ Tip: free jobs wait long for 12 hours of GPU. With `--time-min=1:30:00 --depende
 - **Accuracy**: the mean of `correct` over a stream, then over the three streams. **±**: the standard deviation of the three streams' accuracies (sample standard deviation, n − 1); for a difference between two rows, of the three streams' differences.
 - **Teacher calls**: the share of rows with `new` true (`drawn` at random).
 - **Tokens**: the sum of every `tokens` field of the rows (the answer, and `judge`, `extractor`, `shadow`, `confidence` when present), by the model that made them.
-- **Cascade**: on each stream, the `no_memory_student_confidence` rows with the lowest `confidence.probability`, as many as MaC&TTD sends to the teacher on that stream, take the `no_memory_teacher` row's `correct`; the others keep their own.
-- **Own notes** and **No notes** (Table IV): MaC&TTD's `new` tasks take the `no_memory_teacher` row's `correct`, the others the `on_demand_student` row's (own notes) or the `no_memory_student` row's (no notes).
+- **Cascade**: on each stream, the `no_memory_student_confidence` rows with the lowest `confidence.probability`, as many as MaRTTD sends to the teacher on that stream, take the `no_memory_teacher` row's `correct`; the others keep their own.
+- **Own notes** and **No notes** (Table IV): MaRTTD's `new` tasks take the `no_memory_teacher` row's `correct`, the others the `on_demand_student` row's (own notes) or the `no_memory_student` row's (no notes).
 
 The script that writes the paper's numbers (`paper_v3/generated/numbers.tex`) is not in this repository.
 

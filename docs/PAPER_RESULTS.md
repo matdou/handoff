@@ -18,8 +18,8 @@ beyond what the paper shows, in [PAPER_RESULTS_FULL.md](PAPER_RESULTS_FULL.md).
 |---|---|---|
 | Student | `no_memory_student` | the student answers every task, without memory |
 | Student + own memory | `full_stream_student` | ReasoningBank: on every task the student answers with the retrieved notes, judges its answer and writes notes |
-| Cascade | `no_memory_student_confidence` + `no_memory_teacher` | the student answers every task; on the tasks where its answer tokens are least probable (as many as MaC&TTD sends) the Teacher row's answer is served |
-| **MaC&TTD (ours)** | `q3a_on_demand_teacher_no_memory` | the reranker sends the new tasks to the teacher, whose answer is served; the student also attempts them and writes notes by contrasting its attempt with the teacher's answer; it answers every other task with the notes |
+| Cascade | `no_memory_student_confidence` + `no_memory_teacher` | the student answers every task; on the tasks where its answer tokens are least probable (as many as MaRTTD sends) the Teacher row's answer is served |
+| **MaRTTD (ours)** | `q3a_on_demand_teacher_no_memory` | the reranker sends the new tasks to the teacher, whose answer is served; the student also attempts them and writes notes by contrasting its attempt with the teacher's answer; it answers every other task with the notes |
 | Teacher | `no_memory_teacher` | the teacher answers every task, without memory |
 
 ## Table I. Main results, whole stream
@@ -34,7 +34,7 @@ the teacher's tokens as % of the Teacher row's.
 | Student | 65.0 ± 0.5 | n/a | 0.88 / 1.59 | n/a | n/a |
 | Student + own memory | 69.3 ± 0.2 | n/a | 4.07 / 4.80 | n/a | n/a |
 | Cascade | 65.0 ± 0.2 | 6.6 | 0.88 / 1.58 | 0.06 / 0.13 | 7% |
-| **MaC&TTD (ours)** | 72.5 ± 2.5 | 6.6 | 1.47 / 1.69 | 0.19 / 0.35 | 21% |
+| **MaRTTD (ours)** | 72.5 ± 2.5 | 6.6 | 1.47 / 1.69 | 0.19 / 0.35 | 21% |
 | Teacher | 73.2 ± 0.2 | 100 | n/a | 0.88 / 1.74 | 100% |
 
 **BFCL V4 multi-turn (800 tasks a stream)**
@@ -44,7 +44,7 @@ the teacher's tokens as % of the Teacher row's.
 | Student | 45.5 ± 1.3 | n/a | 50.56 / 2.35 | n/a | n/a |
 | Student + own memory | 45.6 ± 1.3 | n/a | 59.49 / 4.36 | n/a | n/a |
 | Cascade | 48.0 ± 2.2 | 13.9 | 50.71 / 2.35 | 6.65 / 0.49 | 13% |
-| **MaC&TTD (ours)** | 49.8 ± 1.3 | 13.9 | 56.05 / 2.83 | 7.01 / 0.62 | 14% |
+| **MaRTTD (ours)** | 49.8 ± 1.3 | 13.9 | 56.05 / 2.83 | 7.01 / 0.62 | 14% |
 | Teacher | 63.6 ± 0.5 | 100 | n/a | 50.21 / 2.76 | 100% |
 
 ## Table II. The last 10% of the stream
@@ -58,7 +58,7 @@ Accuracy as in Table I, and the teacher's share of the tasks and of the Teacher 
 | Student | 63.1 ± 1.7 | n/a | n/a |
 | Student + own memory | 69.5 ± 1.8 | n/a | n/a |
 | Cascade | 62.5 ± 0.6 | 7.2 | 7% |
-| **MaC&TTD (ours)** | 73.9 ± 2.0 | 4.7 | 16% |
+| **MaRTTD (ours)** | 73.9 ± 2.0 | 4.7 | 16% |
 | Teacher | 71.8 ± 2.7 | 100 | 100% |
 
 **BFCL V4 multi-turn (the last 80 tasks of a stream)**
@@ -68,19 +68,19 @@ Accuracy as in Table I, and the teacher's share of the tasks and of the Teacher 
 | Student | 45.4 ± 5.1 | n/a | n/a |
 | Student + own memory | 47.1 ± 2.9 | n/a | n/a |
 | Cascade | 52.1 ± 1.9 | 15.0 | 15% |
-| **MaC&TTD (ours)** | 51.7 ± 0.7 | 0.8 | 1% |
+| **MaRTTD (ours)** | 51.7 ± 0.7 | 0.8 | 1% |
 | Teacher | 67.5 ± 4.3 | 100 | 100% |
 
 ## Table III. Is the student learning?
 
-Accuracy (%) on the tasks the student answers alone under MaC&TTD (93.4% of DDXPlus, 86.1% of BFCL): the
+Accuracy (%) on the tasks the student answers alone under MaRTTD (93.4% of DDXPlus, 86.1% of BFCL): the
 same tasks in every row, the Teacher included. Gain: over the Student on those tasks, in points.
 
 | Who answers | DDXPlus accuracy | DDXPlus gain | BFCL accuracy | BFCL gain |
 |---|:-:|:-:|:-:|:-:|
 | Student | 65.4 ± 0.5 | n/a | 45.3 ± 2.2 | n/a |
 | Student + own memory | 69.5 ± 0.4 | +4.1 ± 0.5 | 45.4 ± 1.1 | +0.1 ± 3.2 |
-| **Student in MaC&TTD** | 72.6 ± 2.5 | +7.2 ± 2.8 | 47.6 ± 1.5 | +2.3 ± 2.5 |
+| **Student in MaRTTD** | 72.6 ± 2.5 | +7.2 ± 2.8 | 47.6 ± 1.5 | +2.3 ± 2.5 |
 | Teacher | 73.2 ± 0.3 | +7.8 ± 0.5 | 63.7 ± 0.9 | +18.4 ± 2.7 |
 
 ## Table IV. Ablation of the distillation: what the student reads
@@ -91,14 +91,14 @@ no notes are assembled from two runs: the Teacher row's answers on the new tasks
 
 | System | Notes the student reads | DDXPlus | BFCL |
 |---|:-:|:-:|:-:|
-| **MaC&TTD (ours)** | from the teacher's answers | 72.5 ± 2.5 | 49.8 ± 1.3 |
+| **MaRTTD (ours)** | from the teacher's answers | 72.5 ± 2.5 | 49.8 ± 1.3 |
 | Own notes | written by the student alone | 63.9 ± 3.8 | 46.6 ± 3.0 |
-| No notes | none: cascading only | 65.9 ± 0.5 | 47.8 ± 1.8 |
+| No notes | none (routing only) | 65.9 ± 0.5 | 47.8 ± 1.8 |
 
 ## Table V. Ablation of the trigger
 
-Each row decides differently which tasks go to the teacher, and distils them as MaC&TTD does. Calls: % of tasks the
-teacher answers. At random: the condition `q3a_at_random_teacher_no_memory`, which draws as many tasks as MaC&TTD
+Each row decides differently which tasks go to the teacher, and distils them as MaRTTD does. Calls: % of tasks the
+teacher answers. At random: the condition `q3a_at_random_teacher_no_memory`, which draws as many tasks as MaRTTD
 sends.
 
 | Trigger | Reads | To set | DDXPlus calls | DDXPlus accuracy | BFCL calls | BFCL accuracy |
@@ -108,8 +108,8 @@ sends.
 
 ## Table VI. What the retrieved notes do to the student
 
-DDXPlus tasks the student answers alone under MaC&TTD. Tasks: % of those tasks. No memory: the Student row's accuracy
-(%) on them; with the notes: the student's under MaC&TTD; change: the difference in points.
+DDXPlus tasks the student answers alone under MaRTTD. Tasks: % of those tasks. No memory: the Student row's accuracy
+(%) on them; with the notes: the student's under MaRTTD; change: the difference in points.
 
 | The notes come from a task with | Tasks (%) | No memory | With the notes | Change |
 |---|:-:|:-:|:-:|:-:|

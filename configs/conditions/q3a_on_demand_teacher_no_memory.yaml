@@ -1,4 +1,4 @@
-# The paper's method (MaC&TTD). The teacher is on call for the whole stream and works on a task only when it is new
+# The paper's method (MaRTTD). The teacher is on call for the whole stream and works on a task only when it is new
 # (the memory's trigger decides). On a new task the teacher answers, without the memory items; the student also
 # attempts it, with them; the teacher judges both answers and the student writes the memory items by contrasting them
 # (shadow mode). The student answers every other task alone with the items it retrieves, and those leave no memory.
